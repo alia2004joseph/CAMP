@@ -1,0 +1,246 @@
+"""Google Sheets access for the CAMP project; never references CODE-BUDDY sheets."""
+
+import time
+import uuid
+from datetime import datetime, timezone
+
+import gspread
+import pandas as pd
+import streamlit as st
+from google.oauth2.service_account import Credentials
+from streamlit.errors import StreamlitSecretNotFoundError
+
+from utils.constants import SHEET_HEADERS, WORKSHEET_NAME
+
+SCOPES = [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive",
+]
+MAX_RETRIES = 3
+
+
+class GoogleSheetsError(Exception):
+    """Raised when the separate CAMP spreadsheet cannot be accessed safely."""
+
+
+def _call_with_retry(func, *args, **kwargs):
+    for attempt in range(MAX_RETRIES):
+        try:
+            return func(*args, **kwargs)
+        except gspread.exceptions.APIError as exc:
+            response = getattr(exc, "response", None)
+            status = getattr(response, "status_code", None)
+            if status == 429 or (status is not None and 500 <= status < 600):
+                if attempt < MAX_RETRIES - 1:
+                    time.sleep(attempt + 1)
+                    continue
+            raise
+
+
+def _credentials():
+    try:
+        service_account = st.secrets.get("gcp_service_account")
+    except StreamlitSecretNotFoundError as exc:
+        raise GoogleSheetsError("CAMP Google service-account credentials are not configured.") from exc
+    if not service_account:
+        raise GoogleSheetsError("CAMP Google service-account credentials are not configured.")
+    try:
+        return Credentials.from_service_account_info(dict(service_account), scopes=SCOPES)
+    except (TypeError, ValueError, KeyError) as exc:
+        raise GoogleSheetsError("CAMP Google service-account configuration is invalid.") from exc
+
+
+@st.cache_resource(show_spinner=False)
+def _client():
+    try:
+        return gspread.authorize(_credentials())
+    except GoogleSheetsError:
+        raise
+    except Exception as exc:
+        raise GoogleSheetsError("Could not authorize the CAMP Google Sheets client.") from exc
+
+
+def _spreadsheet():
+    try:
+        config = st.secrets.get("spreadsheet", {})
+    except StreamlitSecretNotFoundError as exc:
+        raise GoogleSheetsError("CAMP's separate spreadsheet is not configured in Streamlit secrets.") from exc
+    sheet_id = config.get("sheet_id")
+    if not sheet_id:
+        raise GoogleSheetsError("Set CAMP's separate spreadsheet.sheet_id in Streamlit secrets.")
+    try:
+        return _call_with_retry(_client().open_by_key, sheet_id)
+    except gspread.exceptions.SpreadsheetNotFound as exc:
+        raise GoogleSheetsError("CAMP's configured spreadsheet was not found or is not shared with the service account.") from exc
+    except GoogleSheetsError:
+        raise
+    except Exception as exc:
+        raise GoogleSheetsError("Could not open CAMP's Google spreadsheet.") from exc
+
+
+def _worksheet():
+    spreadsheet = _spreadsheet()
+    try:
+        worksheet = _call_with_retry(spreadsheet.worksheet, WORKSHEET_NAME)
+    except gspread.exceptions.WorksheetNotFound:
+        try:
+            worksheet = _call_with_retry(
+                spreadsheet.add_worksheet,
+                title=WORKSHEET_NAME,
+                rows=1000,
+                cols=len(SHEET_HEADERS),
+            )
+        except Exception as exc:
+            raise GoogleSheetsError("Could not create CAMP's registrations worksheet.") from exc
+    try:
+        rows = _call_with_retry(worksheet.get_all_values)
+        if not rows:
+            end_cell = gspread.utils.rowcol_to_a1(1, len(SHEET_HEADERS))
+            _call_with_retry(
+                worksheet.update,
+                [SHEET_HEADERS],
+                range_name=f"A1:{end_cell}",
+                value_input_option="RAW",
+            )
+        elif rows[0] != SHEET_HEADERS:
+            raise GoogleSheetsError(
+                "The CAMP registrations worksheet has unexpected headers. "
+                "Check the dedicated CAMP spreadsheet before changing its schema."
+            )
+    except GoogleSheetsError:
+        raise
+    except Exception as exc:
+        raise GoogleSheetsError("Could not initialize CAMP's registrations worksheet.") from exc
+    return worksheet
+
+
+def get_all_registrations() -> pd.DataFrame:
+    worksheet = _worksheet()
+    try:
+        values = _call_with_retry(worksheet.get_all_values)
+    except Exception as exc:
+        raise GoogleSheetsError("Could not read CAMP registration records.") from exc
+    records = []
+    for row in values[1:]:
+        if any(str(value).strip() for value in row):
+            records.append((row + [""] * len(SHEET_HEADERS))[: len(SHEET_HEADERS)])
+    return pd.DataFrame(records, columns=SHEET_HEADERS)
+
+
+def _normalize_email(email: str) -> str:
+    return email.strip().casefold()
+
+
+def is_duplicate_email(email: str) -> bool:
+    candidate = _normalize_email(email)
+    if not candidate:
+        return False
+    registrations = get_all_registrations()
+    return bool(
+        not registrations.empty
+        and registrations["Email"].astype(str).map(_normalize_email).eq(candidate).any()
+    )
+
+
+def add_registration(data: dict[str, str]) -> str:
+    worksheet = _worksheet()
+    registration_id = f"STEM27-{uuid.uuid4().hex[:10].upper()}"
+    record = {
+        **data,
+        "Timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "Registration ID": registration_id,
+    }
+    row = [record.get(header, "") for header in SHEET_HEADERS]
+    try:
+        _call_with_retry(worksheet.append_row, row, value_input_option="RAW")
+    except Exception as exc:
+        raise GoogleSheetsError("Could not save the CAMP registration.") from exc
+    return registration_id
+
+
+def _find_registration_row(worksheet, registration_id: str) -> tuple[int, list[str]]:
+    try:
+        values = _call_with_retry(worksheet.get_all_values)
+    except Exception as exc:
+        raise GoogleSheetsError("Could not read records to update the payment.") from exc
+    registration_column = SHEET_HEADERS.index("Registration ID")
+    matches = [
+        (row_number, row)
+        for row_number, row in enumerate(values[1:], start=2)
+        if len(row) > registration_column and row[registration_column] == registration_id
+    ]
+    if len(matches) != 1:
+        raise GoogleSheetsError("The registration could not be found uniquely.")
+    return matches[0]
+
+
+def update_payment(registration_id: str, payment: dict[str, object]) -> None:
+    worksheet = _worksheet()
+    try:
+        values = _call_with_retry(worksheet.get_all_values)
+        ref_index = SHEET_HEADERS.index("Payment Reference")
+        candidate = str(payment["reference"]).strip().casefold()
+        for row in values[1:]:
+            if len(row) > ref_index and row[ref_index].strip().casefold() == candidate:
+                raise GoogleSheetsError("That payment reference has already been submitted.")
+        row_number, existing = _find_registration_row(worksheet, registration_id)
+        existing = (existing + [""] * len(SHEET_HEADERS))[: len(SHEET_HEADERS)]
+        if existing[ref_index].strip():
+            raise GoogleSheetsError(
+                "Payment details have already been submitted for this registration. "
+                "Contact the organizers if they need correction."
+            )
+        existing[SHEET_HEADERS.index("Payment Amount")] = str(payment["amount"])
+        existing[ref_index] = str(payment["reference"]).strip()
+        existing[SHEET_HEADERS.index("Payment Method")] = str(payment.get("method", "")).strip()
+        existing[SHEET_HEADERS.index("Payment Status")] = "Pending Verification"
+        start = gspread.utils.rowcol_to_a1(row_number, 1)
+        end = gspread.utils.rowcol_to_a1(row_number, len(SHEET_HEADERS))
+        _call_with_retry(
+            worksheet.update,
+            [existing],
+            range_name=f"{start}:{end}",
+            value_input_option="RAW",
+        )
+    except GoogleSheetsError:
+        raise
+    except Exception as exc:
+        raise GoogleSheetsError("Could not save payment details for this CAMP registration.") from exc
+
+
+def update_payment_status(
+    registration_id: str,
+    status: str,
+    verifier: str,
+    notes: str,
+) -> None:
+    if status not in {"Confirmed", "Rejected"}:
+        raise GoogleSheetsError("Payment status must be Confirmed or Rejected.")
+    if not verifier.strip():
+        raise GoogleSheetsError("Administrator name is required for payment verification.")
+    worksheet = _worksheet()
+    try:
+        row_number, existing = _find_registration_row(worksheet, registration_id)
+        existing = (existing + [""] * len(SHEET_HEADERS))[: len(SHEET_HEADERS)]
+        payment_reference = existing[SHEET_HEADERS.index("Payment Reference")].strip()
+        payment_amount = existing[SHEET_HEADERS.index("Payment Amount")].strip()
+        if not payment_reference or not payment_amount:
+            raise GoogleSheetsError("Payment details must be submitted before verification.")
+        existing[SHEET_HEADERS.index("Payment Status")] = status
+        existing[SHEET_HEADERS.index("Verified By")] = verifier.strip()
+        existing[SHEET_HEADERS.index("Verification Timestamp")] = datetime.now(
+            timezone.utc
+        ).isoformat(timespec="seconds")
+        existing[SHEET_HEADERS.index("Verification Notes")] = notes.strip()
+        start = gspread.utils.rowcol_to_a1(row_number, 1)
+        end = gspread.utils.rowcol_to_a1(row_number, len(SHEET_HEADERS))
+        _call_with_retry(
+            worksheet.update,
+            [existing],
+            range_name=f"{start}:{end}",
+            value_input_option="RAW",
+        )
+    except GoogleSheetsError:
+        raise
+    except Exception as exc:
+        raise GoogleSheetsError("Could not update the CAMP payment verification record.") from exc
