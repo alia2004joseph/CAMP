@@ -94,7 +94,7 @@ def _worksheet():
             raise GoogleSheetsError("Could not create CAMP's registrations worksheet.") from exc
     try:
         rows = _call_with_retry(worksheet.get_all_values)
-        if not rows:
+        if not rows or not rows[0] or not any(str(cell).strip() for cell in rows[0]):
             end_cell = gspread.utils.rowcol_to_a1(1, len(SHEET_HEADERS))
             _call_with_retry(
                 worksheet.update,
