@@ -492,7 +492,7 @@ def _login_admin() -> bool:
         )
         st.title("Administrator access")
         with st.form("admin_login"):
-            password = st.text_input("Admin password", type="password")
+            password = st.text_input("Admin password", type="password", placeholder="")
             login = st.form_submit_button("Sign in", use_container_width=True)
         if login:
             if any(hmac.compare_digest(password, candidate) for candidate in valid_passwords):

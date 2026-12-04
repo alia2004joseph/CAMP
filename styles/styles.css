@@ -791,6 +791,10 @@ div[data-testid="stImage"] img {
     padding: 1.15rem !important;
 }
 
+[data-testid="stForm"]:has(input[type="password"]) [data-testid="InputInstructions"] {
+    display: none !important;
+}
+
 [data-testid="stMetric"],
 [data-testid="stMetric"] * {
     color: var(--camp-ink);
