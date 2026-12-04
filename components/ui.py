@@ -275,7 +275,7 @@ def registration_pathways(navigate_to_register: Callable[[str], None]) -> None:
         )
 
 
-def footer() -> None:
+def footer(open_admin: Callable[[], None] | None = None, copyright_text: str = "") -> None:
     primary_phone = escape(_format_ug_phone(CONTACT_NUMBER))
     secondary_phone = escape(_format_ug_phone(SECONDARY_CONTACT_NUMBER))
     _render_html(
@@ -293,3 +293,17 @@ def footer() -> None:
         </footer>
         """
     )
+    if open_admin is not None or copyright_text:
+        copy_col, admin_col = st.columns([5, 1], gap="small")
+        with copy_col:
+            if copyright_text:
+                st.caption(copyright_text)
+        with admin_col:
+            if open_admin is not None:
+                _render_html('<span class="stem-admin-trigger-marker" aria-hidden="true"></span>')
+                st.button(
+                    "Admin",
+                    key="footer_admin_access",
+                    on_click=open_admin,
+                    use_container_width=True,
+                )

@@ -60,8 +60,18 @@ REGISTER_MODES = ["New Registration", "Check Status / Submit Payment"]
 
 
 def _admin_route() -> bool:
-    """Keep administration out of public navigation; password remains required."""
-    return st.query_params.get("admin") == "1"
+    """Allow either bookmarkable ?admin=1 or the footer shortcut; password remains required."""
+    return st.query_params.get("admin") == "1" or bool(st.session_state.get("admin_view", False))
+
+
+def _open_admin() -> None:
+    st.query_params["admin"] = "1"
+    st.session_state["admin_view"] = True
+
+
+def _exit_admin() -> None:
+    st.query_params.pop("admin", None)
+    st.session_state["admin_view"] = False
 
 
 def _navigate_to_register(mode: str = "New Registration") -> None:
@@ -425,6 +435,11 @@ def register_and_status_page() -> None:
 
 
 def _login_admin() -> bool:
+    st.button(
+        "← Back to Showcase",
+        key="admin_login_back",
+        on_click=_exit_admin,
+    )
     try:
         configured_password = str(st.secrets.get("admin_password", ""))
     except StreamlitSecretNotFoundError:
@@ -436,7 +451,7 @@ def _login_admin() -> bool:
         st.title("Administrator access")
         with st.form("admin_login"):
             password = st.text_input("Admin password", type="password")
-            login = st.form_submit_button("Sign in")
+            login = st.form_submit_button("Sign in", use_container_width=True)
         if login:
             if hmac.compare_digest(password, configured_password):
                 st.session_state["admin_authenticated"] = True
@@ -471,9 +486,18 @@ def _admin_page() -> None:
         return
     st.title("STEM Bootcamp Admin Dashboard")
     verifier = st.text_input("Administrator name (required when verifying payments)", key="admin_verifier").strip()
-    if st.button("Log out"):
-        st.session_state["admin_authenticated"] = False
-        st.rerun()
+    back_col, logout_col = st.columns(2, gap="small")
+    with back_col:
+        st.button(
+            "← Back to Showcase",
+            key="admin_dashboard_back",
+            on_click=_exit_admin,
+            use_container_width=True,
+        )
+    with logout_col:
+        if st.button("Log out", key="admin_logout", use_container_width=True):
+            st.session_state["admin_authenticated"] = False
+            st.rerun()
     try:
         df = get_all_registrations()
     except GoogleSheetsError as exc:
@@ -586,8 +610,10 @@ def main() -> None:
     else:
         register_and_status_page()
 
-    footer()
-    st.caption(f"© {datetime.now().year} STEM Academy · {EVENT_TAGLINE}")
+    footer(
+        open_admin=_open_admin,
+        copyright_text=f"© {datetime.now().year} STEM Academy · {EVENT_TAGLINE}",
+    )
 
 
 if __name__ == "__main__":

@@ -635,6 +635,29 @@ div[data-testid="stImage"] img {
     color: var(--camp-yellow);
 }
 
+.stem-admin-trigger-marker {
+    display: none;
+}
+
+[data-testid="stVerticalBlock"]:has(.stem-admin-trigger-marker) .stButton > button {
+    min-height: 36px;
+    padding: 0.25rem 0.75rem;
+    background: transparent !important;
+    border: 1px solid var(--camp-line) !important;
+    border-radius: 10px !important;
+    color: var(--camp-muted) !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+
+[data-testid="stVerticalBlock"]:has(.stem-admin-trigger-marker) .stButton > button:hover {
+    background: #ffffff !important;
+    border-color: var(--camp-navy) !important;
+    color: var(--camp-navy) !important;
+    transform: none !important;
+}
+
 /* Buttons & inputs */
 .stButton > button,
 [data-testid="stFormSubmitButton"] > button,
