@@ -438,3 +438,16 @@ def venue_report_header(
         """
     )
 
+
+def admin_kpi_strip(metrics: list[tuple[str, int]]) -> None:
+    """Render equal-height KPI cards in a 4-across desktop / 2x2 mobile horizontal grid."""
+    cards_html = "".join(
+        f'<div class="stem-kpi-card">'
+        f'<span class="stem-kpi-label">{escape(label)}</span>'
+        f'<strong class="stem-kpi-value">{value}</strong>'
+        f"</div>"
+        for label, value in metrics
+    )
+    _render_html(f'<div class="stem-kpi-grid">{cards_html}</div>')
+
+

@@ -9,6 +9,7 @@ import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 
 from components.ui import (
+    admin_kpi_strip,
     camp_activities_showcase,
     code_buddy_showcase,
     footer,
@@ -585,9 +586,7 @@ def _admin_page() -> None:
         ("Nagalama", int(df["Camp Venue"].eq(nagalama).sum())),
         ("Pending verification", int(pending.sum())),
     ]
-    columns = st.columns(4)
-    for column, (label, value) in zip(columns, metrics):
-        column.metric(label, value)
+    admin_kpi_strip(metrics)
 
     st.markdown("## Registrations")
     filtered, filter_summary = _filtered_registrations(df)
