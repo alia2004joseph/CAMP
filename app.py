@@ -610,10 +610,18 @@ def main() -> None:
     else:
         register_and_status_page()
 
-    footer(
-        open_admin=_open_admin,
-        copyright_text=f"© {datetime.now().year} STEM Academy · {EVENT_TAGLINE}",
-    )
+    footer()
+    copy_col, admin_col = st.columns([5, 1], gap="small")
+    with copy_col:
+        st.caption(f"© {datetime.now().year} STEM Academy · {EVENT_TAGLINE}")
+    with admin_col:
+        st.markdown('<span class="stem-admin-trigger-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
+        st.button(
+            "Admin",
+            key="footer_admin_access",
+            on_click=_open_admin,
+            use_container_width=True,
+        )
 
 
 if __name__ == "__main__":
