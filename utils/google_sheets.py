@@ -162,11 +162,13 @@ def is_duplicate_email(email: str) -> bool:
     )
 
 
-def get_registration_for_payment(email: str, registration_id: str) -> dict[str, str] | None:
-    """Return payment-resume details only when both email and ID match."""
+def get_registration_for_payment(
+    email: str, registration_id: str | None = None
+) -> dict[str, str] | None:
+    """Return payment-resume details matching the participant's registered email."""
     candidate_email = _normalize_email(email)
-    candidate_id = registration_id.strip().upper()
-    if not candidate_email or not candidate_id:
+    candidate_id = registration_id.strip().upper() if registration_id else ""
+    if not candidate_email:
         return None
 
     worksheet = _worksheet()
@@ -182,18 +184,19 @@ def get_registration_for_payment(email: str, registration_id: str) -> dict[str, 
         for row in values[1:]
         if len(row) > max(email_index, id_index)
         and _normalize_email(row[email_index]) == candidate_email
-        and row[id_index].strip().upper() == candidate_id
+        and (not candidate_id or row[id_index].strip().upper() == candidate_id)
     ]
     if not matches:
         return None
     if len(matches) != 1:
-        raise GoogleSheetsError("The registration details matched more than one record.")
+        raise GoogleSheetsError("The registration email matched more than one record.")
 
     row = (matches[0] + [""] * len(SHEET_HEADERS))[: len(SHEET_HEADERS)]
     return {
         key: row[SHEET_HEADERS.index(key)]
         for key in (
             "Registration ID",
+            "Full Name",
             "Email",
             "Camp Venue",
             "Camp Dates",

@@ -262,7 +262,7 @@ def registration_pathways(navigate_to_register: Callable[[str], None]) -> None:
             <div class="stem-card stem-pathway">
               <div class="stem-meta-line">Step 02 · Payment &amp; Verification</div>
               <h3>Already registered?</h3>
-              <p>Enter your registered email and Registration ID to submit payment details or check status.</p>
+              <p>Enter your registered email to submit payment details or check your status.</p>
             </div>
             """
         )

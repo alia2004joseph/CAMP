@@ -8,9 +8,9 @@ The public site follows the supplied STEM Academy reference across two streamlin
 **Showcase** (hero flyer, venues, What Students Will Learn, Code Buddy mentorship,
 20+ camp activities, and contact/payment details) and **Register / Payment Status**.
 New participants register once and receive a Registration ID. Returning
-participants can retrieve their registration using both their registered email
-and Registration ID, then submit payment details or view their status. Both
-venues have the same UGX 150,000 registration fee.
+participants can retrieve their registration using their registered email,
+then submit payment details or view their status. Both venues have the same
+UGX 150,000 registration fee.
 
 ## Run locally
 

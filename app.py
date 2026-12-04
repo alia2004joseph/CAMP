@@ -40,6 +40,7 @@ from utils.google_sheets import (
     update_payment_status,
 )
 from utils.validation import (
+    is_valid_email,
     validate_payment,
     validate_registration,
 )
@@ -170,7 +171,7 @@ def _new_registration_section() -> None:
         venue_key = st.session_state["registration_venue"]
         venue = _selected_venue(venue_key)
         st.success(f"Registration received. Your Registration ID is **{existing_registration_id}**.")
-        st.warning("Save or screenshot your Registration ID. You will need it with your registered email to check status or submit payment later.")
+        st.warning("Save or screenshot your Registration ID for your records. You can use your registered email anytime to check your status or submit payment details.")
         st.write(f"**Venue:** {venue['name']}  ·  **Dates:** {venue['dates']}")
         _show_payment_instructions()
         st.info("Your registration is saved. Payment is not required to complete registration.")
@@ -284,7 +285,7 @@ def _new_registration_section() -> None:
         if is_duplicate_email(email):
             st.warning(
                 "A registration already exists for this email. Switch to "
-                "**Check Status / Submit Payment** above and enter your registered email and Registration ID."
+                "**Check Status / Submit Payment** above and enter your registered email."
             )
             return
         registration_id = add_registration(data)
@@ -296,6 +297,7 @@ def _new_registration_section() -> None:
     st.session_state["registration_venue"] = venue_key
     st.session_state["payment_resume_record"] = {
         "Registration ID": registration_id,
+        "Full Name": data["Full Name"],
         "Email": data["Email"],
         "Camp Venue": data["Camp Venue"],
         "Camp Dates": data["Camp Dates"],
@@ -311,21 +313,24 @@ def _payment_status_section() -> None:
     if not payment_record:
         with st.form("resume_payment_lookup"):
             resume_email = st.text_input("Registered email", key="resume_email")
-            resume_id = st.text_input("Registration ID", key="resume_registration_id")
             resume_submitted = st.form_submit_button("Find my registration", use_container_width=True)
         if not resume_submitted:
             _show_payment_instructions()
             return
-        if not resume_email.strip() or not resume_id.strip():
-            st.error("Enter both your registered email and Registration ID.")
+        cleaned_email = resume_email.strip()
+        if not cleaned_email:
+            st.error("Enter your registered email address.")
+            return
+        if not is_valid_email(cleaned_email):
+            st.error("Enter a valid email address.")
             return
         try:
-            payment_record = get_registration_for_payment(resume_email, resume_id)
+            payment_record = get_registration_for_payment(cleaned_email)
         except GoogleSheetsError as exc:
             st.error(f"Could not look up your registration: {exc}")
             return
         if payment_record is None:
-            st.error("We could not find a registration matching both details. Check them and try again.")
+            st.error("We could not find a registration for that email address. Check it and try again.")
             return
         st.session_state["payment_resume_record"] = payment_record
         st.rerun()
@@ -360,10 +365,7 @@ def _payment_status_section() -> None:
         )
     if refresh_status:
         try:
-            refreshed_record = get_registration_for_payment(
-                payment_record.get("Email", ""),
-                payment_record["Registration ID"],
-            )
+            refreshed_record = get_registration_for_payment(payment_record.get("Email", ""))
         except GoogleSheetsError as exc:
             st.error(f"Could not refresh your registration status: {exc}")
             return
@@ -375,7 +377,9 @@ def _payment_status_section() -> None:
 
     venue = _selected_venue(venue_key)
     st.success(f"Registration found: **{payment_record['Registration ID']}**")
-    st.write(f"**Venue:** {venue['name']} · **Dates:** {venue['dates']}")
+    participant_name = payment_record.get("Full Name", "").strip()
+    details_line = f"**Participant:** {participant_name} · " if participant_name else ""
+    st.write(f"{details_line}**Venue:** {venue['name']} · **Dates:** {venue['dates']}")
 
     payment_reference = payment_record.get("Payment Reference", "").strip()
     if payment_reference:
@@ -404,7 +408,7 @@ def register_and_status_page() -> None:
     section_heading(
         "Bootcamp 2027 Enrollment",
         "Register & Check Payment Status",
-        f"Enroll for Kitovu or Nagalama, or return with your Registration ID to submit payment details (UGX {REGISTRATION_FEE_UGX:,.0f}).",
+        f"Enroll for Kitovu or Nagalama, or enter your registered email to check status or submit payment details (UGX {REGISTRATION_FEE_UGX:,.0f}).",
     )
 
     mode = st.radio(
