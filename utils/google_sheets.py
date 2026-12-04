@@ -4,11 +4,19 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-import gspread
 import pandas as pd
 import streamlit as st
-from google.oauth2.service_account import Credentials
 from streamlit.errors import StreamlitSecretNotFoundError
+
+try:
+    import gspread
+    from google.oauth2.service_account import Credentials
+
+    _GSPREAD_IMPORT_ERROR: Exception | None = None
+except ModuleNotFoundError as exc:
+    gspread = None  # type: ignore[assignment]
+    Credentials = None  # type: ignore[assignment]
+    _GSPREAD_IMPORT_ERROR = exc
 
 from utils.constants import SHEET_HEADERS, WORKSHEET_NAME
 
@@ -23,7 +31,16 @@ class GoogleSheetsError(Exception):
     """Raised when the separate CAMP spreadsheet cannot be accessed safely."""
 
 
+def _ensure_gspread() -> None:
+    if _GSPREAD_IMPORT_ERROR is not None or gspread is None or Credentials is None:
+        raise GoogleSheetsError(
+            "Missing Google Sheets dependencies (gspread / google-auth). "
+            "Ensure requirements.txt is at the root of your GitHub repo and click 'Manage app -> Reboot app' on Streamlit Cloud."
+        )
+
+
 def _call_with_retry(func, *args, **kwargs):
+    _ensure_gspread()
     for attempt in range(MAX_RETRIES):
         try:
             return func(*args, **kwargs)
@@ -38,6 +55,7 @@ def _call_with_retry(func, *args, **kwargs):
 
 
 def _credentials():
+    _ensure_gspread()
     try:
         service_account = st.secrets.get("gcp_service_account")
     except StreamlitSecretNotFoundError as exc:
@@ -52,6 +70,7 @@ def _credentials():
 
 @st.cache_resource(show_spinner=False)
 def _client():
+    _ensure_gspread()
     try:
         return gspread.authorize(_credentials())
     except GoogleSheetsError:
@@ -61,6 +80,7 @@ def _client():
 
 
 def _spreadsheet():
+    _ensure_gspread()
     try:
         config = st.secrets.get("spreadsheet", {})
     except StreamlitSecretNotFoundError as exc:
