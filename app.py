@@ -53,6 +53,12 @@ from utils.reports import (
     format_eat_timestamp,
     is_pdf_available,
 )
+from utils.email_service import (
+    EmailConfigError,
+    EmailDeliveryError,
+    is_email_configured,
+    send_verification_email,
+)
 
 st.set_page_config(
     page_title="STEM Academy | Bootcamp 2027",
@@ -614,6 +620,19 @@ def _admin_page() -> None:
         st.info("PDF report generation requires fpdf2. Ensure requirements.txt is updated and reboot the app on Streamlit Cloud.")
 
     st.markdown("## Manual payment verification")
+    verification_feedback = st.session_state.pop("admin_verification_feedback", None)
+    if verification_feedback:
+        level, msg = verification_feedback
+        if level == "success":
+            st.success(msg)
+        else:
+            st.warning(msg)
+
+    if not is_email_configured():
+        st.caption(
+            "Automatic email notifications are currently off: add [email] sender_email and app_password in Streamlit Secrets to enable."
+        )
+
     pending_df = df[
         df["Payment Status"].eq("Pending Verification")
         & df["Payment Reference"].astype(str).str.strip().ne("")
@@ -642,11 +661,28 @@ def _admin_page() -> None:
             verify = st.form_submit_button("Save verification decision")
         if verify:
             try:
-                update_payment_status(selected_id, decision, "Admin", notes)
+                updated_record = update_payment_status(selected_id, decision, "Admin", notes)
             except GoogleSheetsError as exc:
                 st.error(f"Could not update payment status: {exc}")
             else:
-                st.success(f"Payment marked {decision}.")
+                try:
+                    sent_to = send_verification_email(updated_record, decision)
+                except EmailConfigError as exc:
+                    st.session_state["admin_verification_feedback"] = (
+                        "warning",
+                        f"Payment marked {decision}, but no email was sent: {exc}",
+                    )
+                except EmailDeliveryError as exc:
+                    st.session_state["admin_verification_feedback"] = (
+                        "warning",
+                        f"Payment marked {decision}, but email delivery failed: {exc}",
+                    )
+                else:
+                    receipt_note = " with PDF receipt attached" if decision == "Confirmed" else ""
+                    st.session_state["admin_verification_feedback"] = (
+                        "success",
+                        f"Payment marked {decision} and notification email sent to {sent_to}{receipt_note}.",
+                    )
                 st.rerun()
 
     st.markdown("## Venue reports")

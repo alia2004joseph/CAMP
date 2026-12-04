@@ -278,7 +278,7 @@ def update_payment_status(
     status: str,
     verifier: str,
     notes: str,
-) -> None:
+) -> dict[str, str]:
     if status not in {"Confirmed", "Rejected"}:
         raise GoogleSheetsError("Payment status must be Confirmed or Rejected.")
     if not verifier.strip():
@@ -305,6 +305,7 @@ def update_payment_status(
             range_name=f"{start}:{end}",
             value_input_option="RAW",
         )
+        return {header: existing[idx] for idx, header in enumerate(SHEET_HEADERS)}
     except GoogleSheetsError:
         raise
     except Exception as exc:

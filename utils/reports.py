@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Iterable
+from typing import Mapping
 
 import pandas as pd
 
@@ -74,7 +74,7 @@ def _pdf_safe(value: object, fallback: str = "-") -> str:
     return text.encode("latin-1", "replace").decode("latin-1")
 
 
-def _row_logistics_summary(row: pd.Series) -> str:
+def _row_logistics_summary(row: pd.Series | Mapping[str, object]) -> str:
     parts: list[str] = []
     if str(row.get("Transport from Makerere", "")).strip() == "Yes":
         parts.append("Makerere Bus")
@@ -338,5 +338,154 @@ def build_registrations_pdf(
         pdf.set_font("Helvetica", "I", 8)
         pdf.set_text_color(100, 116, 139)
         pdf.cell(0, 5, _pdf_safe(f"STEM Academy Bootcamp 2027 - {EVENT_TAGLINE}"))
+
+    return bytes(pdf.output())
+
+
+def build_participant_receipt_pdf(record: dict[str, str]) -> bytes:
+    """Generate an A4 portrait Official Payment & Registration Receipt PDF for a student."""
+    if _FPDF_IMPORT_ERROR is not None or FPDF is None:
+        raise PdfGenerationError(
+            "PDF receipt generation requires fpdf2. Ensure requirements.txt includes fpdf2 and reboot the app on Streamlit Cloud."
+        )
+
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.set_margins(16, 18, 16)
+    pdf.add_page()
+
+    # Navy & gold header banner
+    pdf.set_fill_color(11, 21, 43)
+    pdf.rect(0, 0, 210, 36, style="F")
+    pdf.set_fill_color(255, 201, 40)
+    pdf.rect(0, 36, 210, 2, style="F")
+
+    pdf.set_xy(16, 8)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_text_color(255, 201, 40)
+    pdf.cell(0, 5, _pdf_safe(EVENT_NAME), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_x(16)
+    pdf.set_font("Helvetica", "B", 17)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(0, 9, _pdf_safe("Official Registration & Payment Receipt"), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_x(16)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_text_color(203, 213, 225)
+    pdf.cell(0, 5, _pdf_safe(f"Issued: {current_eat_timestamp()}  |  {EVENT_TAGLINE}"))
+
+    # Confirmation status banner
+    reg_id = str(record.get("Registration ID", "")).strip() or "-"
+    verified_at = format_eat_timestamp(record.get("Verification Timestamp", ""))
+    if verified_at == "—":
+        verified_at = current_eat_timestamp()
+
+    pdf.set_y(45)
+    pdf.set_fill_color(220, 252, 231)
+    pdf.set_draw_color(134, 239, 172)
+    pdf.rect(16, 45, 178, 18, style="FD")
+
+    pdf.set_xy(21, 48.5)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.set_text_color(22, 101, 52)
+    pdf.cell(95, 6, _pdf_safe("PAYMENT CONFIRMED"))
+
+    pdf.set_xy(116, 48.5)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.set_text_color(11, 21, 43)
+    pdf.cell(73, 6, _pdf_safe(f"ID: {reg_id}"), align="R")
+
+    pdf.set_xy(21, 55)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_text_color(22, 101, 52)
+    pdf.cell(168, 5, _pdf_safe(f"Verified on {verified_at} (East Africa Time)"))
+
+    def draw_section(title: str, rows: list[tuple[str, str]], start_y: float) -> float:
+        pdf.set_xy(16, start_y)
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.set_text_color(11, 21, 43)
+        pdf.cell(0, 7, _pdf_safe(title), new_x="LMARGIN", new_y="NEXT")
+
+        y = pdf.get_y() + 1.5
+        for idx, (label, value) in enumerate(rows):
+            fill_rgb = (248, 250, 252) if idx % 2 == 0 else (255, 255, 255)
+            pdf.set_fill_color(*fill_rgb)
+            pdf.set_draw_color(226, 232, 240)
+
+            safe_val = _pdf_safe(value, "-")
+            pdf.set_font("Helvetica", "B", 9.5)
+            approx_lines = max(1, (len(safe_val) // 58) + 1)
+            row_h = max(9.5, approx_lines * 5.2 + 4.0)
+
+            pdf.rect(16, y, 178, row_h, style="FD")
+            pdf.set_xy(20, y + 2.2)
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.set_text_color(71, 85, 105)
+            pdf.cell(52, 5.2, _pdf_safe(label))
+
+            pdf.set_xy(74, y + 2.2)
+            pdf.set_font("Helvetica", "", 9.5)
+            pdf.set_text_color(15, 23, 42)
+            pdf.multi_cell(116, 5.2, safe_val, border=0, align="L")
+            y += row_h
+        return y
+
+    school = str(record.get("School", "")).strip()
+    student_class = str(record.get("Class", "")).strip()
+    school_display = f"{school} ({student_class})" if school and student_class else (school or student_class or "-")
+    venue = str(record.get("Camp Venue", "")).strip() or "-"
+    dates = str(record.get("Camp Dates", "")).strip() or "-"
+
+    participant_rows = [
+        ("Registration ID", reg_id),
+        ("Full Name", str(record.get("Full Name", ""))),
+        ("Registered Email", str(record.get("Email", ""))),
+        ("School & Class", school_display),
+        ("Camp Venue", venue),
+        ("Camp Dates", dates),
+        ("Registration Time", format_eat_timestamp(record.get("Timestamp", ""))),
+        ("Makerere Transport", str(record.get("Transport from Makerere", "No")) or "No"),
+        ("Logistics & Notes", _row_logistics_summary(record)),
+    ]
+    next_y = draw_section("Participant & Camp Details", participant_rows, 70.0)
+
+    amount_raw = str(record.get("Payment Amount", "")).strip()
+    try:
+        amount_fmt = f"UGX {int(float(amount_raw)):,}" if amount_raw else f"UGX {REGISTRATION_FEE_UGX:,}"
+    except ValueError:
+        amount_fmt = f"UGX {amount_raw}"
+
+    payment_rows = [
+        ("Payment Status", str(record.get("Payment Status", "Confirmed")) or "Confirmed"),
+        ("Amount Paid", amount_fmt),
+        ("Payment Method", str(record.get("Payment Method", "")) or "Mobile Money"),
+        ("Transaction Reference", str(record.get("Payment Reference", ""))),
+        ("Official Pay Code", f"{PAYMENT_CODE} ({PAYMENT_RECIPIENT})"),
+        ("Verification Notes", str(record.get("Verification Notes", "")) or "Verified by STEM Academy Admin"),
+    ]
+    end_y = draw_section("Payment Details", payment_rows, next_y + 8.0)
+
+    # Arrival instructions & contacts box
+    box_y = min(end_y + 9.0, 250.0)
+    pdf.set_fill_color(255, 247, 237)
+    pdf.set_draw_color(254, 215, 170)
+    pdf.rect(16, box_y, 178, 22, style="FD")
+    pdf.set_xy(21, box_y + 3.5)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_text_color(124, 45, 18)
+    pdf.cell(0, 5, _pdf_safe("Check-in & Support Information"), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_x(21)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.multi_cell(
+        168,
+        4.6,
+        _pdf_safe(
+            f"Please keep your Registration ID ({reg_id}) and this receipt for camp check-in at {venue}. "
+            f"Questions or travel updates? Call or WhatsApp {_format_ug_phone_pdf(CONTACT_NUMBER)} or "
+            f"{_format_ug_phone_pdf(SECONDARY_CONTACT_NUMBER)}."
+        ),
+    )
 
     return bytes(pdf.output())

@@ -45,6 +45,14 @@ The payment code and recipient are shown as supplied. Payment references remain
 **Pending Verification** until an authorized administrator checks them and
 records a decision. A payment reference is never confirmed automatically.
 
+### Automatic verification emails (Gmail App Password)
+
+Add an `[email]` section to Streamlit Secrets with `sender_email` and a
+16-character Google `app_password` (from Google Account -> Security -> 2-Step
+Verification -> App passwords). When an admin marks a payment **Confirmed** or
+**Rejected**, the portal automatically emails the participant (attaching a
+confirmation receipt PDF on approval).
+
 ## Event images
 
 The Home hero uses the supplied STEM Bootcamp event poster from
