@@ -551,9 +551,10 @@ def _render_record_inspector(df: pd.DataFrame) -> None:
 def _admin_page() -> None:
     if not _login_admin():
         return
-    st.title("STEM Bootcamp Admin Dashboard")
+    st.markdown('<h1 class="stem-admin-title">STEM Bootcamp Admin Dashboard</h1>', unsafe_allow_html=True)
     back_col, logout_col = st.columns(2, gap="small")
     with back_col:
+        st.markdown('<span class="stem-keep-row" aria-hidden="true"></span>', unsafe_allow_html=True)
         st.button(
             "← Back to Showcase",
             key="admin_dashboard_back",

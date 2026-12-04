@@ -972,6 +972,22 @@ div[data-testid="stImage"] img {
     font-variant-numeric: tabular-nums;
 }
 
+.stem-admin-title {
+    margin: 0 0 0.75rem !important;
+    color: var(--camp-navy);
+    font-family: var(--camp-display) !important;
+    font-size: clamp(1.15rem, 4.4vw, 2.05rem) !important;
+    font-weight: 800 !important;
+    line-height: 1.15 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stem-keep-row {
+    display: none;
+}
+
 /* Mobile-first breakpoints for monitoring cleanly on phones */
 @media (max-width: 768px) {
     .block-container {
@@ -1030,6 +1046,76 @@ div[data-testid="stImage"] img {
 
     .stem-topline-meta {
         display: none;
+    }
+
+    .stem-admin-title {
+        font-size: clamp(1.02rem, 4.55vw, 1.45rem) !important;
+        margin-bottom: 0.6rem !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has(.stem-keep-row) {
+        flex-direction: row !important;
+        align-items: stretch !important;
+        gap: 0.5rem !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has(.stem-keep-row) > [data-testid="stColumn"],
+    [data-testid="stHorizontalBlock"]:has(.stem-keep-row) > [data-testid="column"],
+    [data-testid="stHorizontalBlock"]:has(.stem-keep-row) > div {
+        flex: 1 1 0 !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has(.stem-keep-row) .stButton > button {
+        min-height: 42px;
+        padding: 0.45rem 0.6rem;
+        font-size: 0.84rem !important;
+        white-space: nowrap;
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 0.4rem !important;
+        align-items: stretch !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="stColumn"],
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="column"],
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > div {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        flex: initial !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stMetric"] {
+        height: 100%;
+        padding: 0.55rem 0.35rem !important;
+        border-radius: 10px !important;
+        text-align: center;
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stMetricLabel"] {
+        justify-content: center !important;
+        white-space: normal !important;
+        overflow: visible !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stMetricLabel"] p {
+        font-size: 0.67rem !important;
+        line-height: 1.18 !important;
+        white-space: normal !important;
+        overflow-wrap: normal !important;
+        word-break: normal !important;
+        text-align: center !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stMetricValue"] {
+        font-size: 1.28rem !important;
+        line-height: 1.15 !important;
     }
 
     div[data-testid="stRadio"] > div[role="radiogroup"] > label {
@@ -1099,6 +1185,14 @@ div[data-testid="stImage"] img {
 
     .stem-hero-copy h1 {
         font-size: clamp(1.7rem, 7.8vw, 2.15rem);
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stMetricLabel"] p {
+        font-size: 0.62rem !important;
+    }
+
+    [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stMetricValue"] {
+        font-size: 1.15rem !important;
     }
 }
 
