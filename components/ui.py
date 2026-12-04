@@ -15,6 +15,7 @@ from utils.constants import (
     GUIDANCE_CONTACT_NAME,
     GUIDANCE_WHATSAPP_NUMBER,
     GUIDANCE_WHATSAPP_URL,
+    OFFICIAL_SENDER_EMAIL,
     PAYMENT_CODE,
     PAYMENT_NETWORK,
     PAYMENT_RECIPIENT,
@@ -314,7 +315,7 @@ def airtel_payment_guide() -> None:
               <li>Save the <strong>{PAYMENT_TRANSACTION_ID_LENGTH}-digit Transaction ID</strong> from your confirmation SMS and submit it below for admin verification.</li>
             </ol>
             <p class="stem-airtel-note">
-              Need help with a payment? Call or WhatsApp <strong class="stem-mono">{primary_phone}</strong> or <strong class="stem-mono">{secondary_phone}</strong>.
+              After verification, check your email <strong>Inbox and Spam/Junk folder</strong> for your official camp receipt from <strong class="stem-mono">{escape(OFFICIAL_SENDER_EMAIL)}</strong>. Need help? Call or WhatsApp <strong class="stem-mono">{primary_phone}</strong> or <strong class="stem-mono">{secondary_phone}</strong>.
             </p>
           </div>
         </section>
@@ -345,8 +346,8 @@ def assistance_guidance_card() -> None:
               <p>Choose Kitovu or Nagalama under <em>New Registration</em>, fill in student details (automatically standardized to UPPERCASE), submit once, and save your Registration ID.</p>
             </div>
             <div class="stem-guidance-step">
-              <strong>2. How to Pay &amp; Check Status</strong>
-              <p>Open <em>Check Status / Submit Payment</em>, enter your registered email, submit your {PAYMENT_TRANSACTION_ID_LENGTH}-digit Airtel Transaction ID, and download your QR receipt once Confirmed.</p>
+              <strong>2. How to Pay &amp; Get Your Camp Receipt</strong>
+              <p>Submit your {PAYMENT_TRANSACTION_ID_LENGTH}-digit Airtel Transaction ID under <em>Check Status / Submit Payment</em>. After verification, check both your email <strong>Inbox and Spam folder</strong> for <strong class="stem-mono">{escape(OFFICIAL_SENDER_EMAIL)}</strong> and download the QR receipt to present at the camp (or download it here).</p>
             </div>
           </div>
           <div class="stem-guidance-contact">

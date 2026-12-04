@@ -29,6 +29,7 @@ from components.ui import (
 from utils.constants import (
     CAMP_VENUES,
     EVENT_TAGLINE,
+    OFFICIAL_SENDER_EMAIL,
     PAYMENT_CODE,
     PAYMENT_NETWORK,
     PAYMENT_RECIPIENT,
@@ -431,7 +432,8 @@ def _payment_status_section() -> None:
             st.write(f"**Amount submitted:** UGX {amount_paid:,.0f}")
         if payment_status == "Confirmed":
             st.success(
-                "Payment confirmed. Download your official QR-coded receipt PDF below for camp check-in."
+                f"Payment confirmed. Download your official QR-coded receipt PDF below to present at the camp "
+                f"(a copy is also sent from **{OFFICIAL_SENDER_EMAIL}** — check your Spam/Junk folder if not in your Inbox)."
             )
             if is_pdf_available():
                 try:
@@ -455,9 +457,16 @@ def _payment_status_section() -> None:
             else:
                 st.info("PDF receipt generation requires fpdf2. Ensure requirements.txt is updated on Streamlit Cloud.")
         elif payment_status == "Rejected":
-            st.warning("Contact the organizers for help with a rejected payment.")
+            st.warning(
+                f"Contact the organizers for help with a rejected payment, or check your Inbox and Spam/Junk folder "
+                f"for an update from **{OFFICIAL_SENDER_EMAIL}**."
+            )
         elif payment_status == "Pending Verification":
-            st.caption("Your payment details were submitted and are waiting for manual verification.")
+            st.info(
+                f"Your payment details have been submitted and are awaiting verification. "
+                f"Once confirmed, check both your **Email Inbox** and **Spam/Junk folder** for a message from "
+                f"**{OFFICIAL_SENDER_EMAIL}** and download the receipt to present during the camp."
+            )
     else:
         st.info("No payment details have been submitted for this registration yet.")
         _show_payment_instructions()
