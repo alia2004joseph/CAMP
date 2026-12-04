@@ -61,6 +61,11 @@ h6 {
     padding: 0.75rem 1.75rem 3rem;
 }
 
+[data-testid="stColumn"],
+[data-testid="column"] {
+    min-width: 0;
+}
+
 /* 3-zone style clean top header */
 .stem-topline {
     display: flex;
@@ -305,14 +310,23 @@ div[data-testid="stRadio"] > div[role="radiogroup"] > label > div:first-child {
 
 /* Cards & surfaces */
 .stem-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
     height: 100%;
     padding: 1.25rem;
     border: 1px solid var(--camp-line);
     border-radius: 16px;
     background: var(--camp-surface);
     box-shadow: 0 8px 24px rgba(11, 21, 43, 0.05);
+    overflow-wrap: break-word;
     transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
         box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stem-venue-card {
+    height: auto;
+    margin-bottom: 0.9rem;
 }
 
 .stem-card:hover {
@@ -358,6 +372,9 @@ div[data-testid="stRadio"] > div[role="radiogroup"] > label > div:first-child {
 /* Why Attend checklist */
 .stem-why-list {
     display: grid;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     gap: 0.75rem;
     margin: 0;
     padding: 0;
@@ -368,10 +385,19 @@ div[data-testid="stRadio"] > div[role="radiogroup"] > label > div:first-child {
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     padding: 0.85rem 1rem;
     border: 1px solid var(--camp-line);
     border-radius: 14px;
     background: var(--camp-surface);
+}
+
+.stem-why-text {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-wrap: break-word;
 }
 
 .stem-why-check {

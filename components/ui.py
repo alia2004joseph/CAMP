@@ -23,6 +23,12 @@ from utils.constants import (
 CSS_PATH = Path(__file__).resolve().parents[1] / "styles" / "styles.css"
 
 
+def _render_html(markup: str) -> None:
+    """Strip indentation and blank lines so CommonMark never treats HTML as code blocks."""
+    cleaned = "\n".join(line.strip() for line in markup.splitlines() if line.strip())
+    st.markdown(cleaned, unsafe_allow_html=True)
+
+
 def _format_ug_phone(raw: str) -> str:
     digits = raw.strip()
     if len(digits) == 10 and digits.startswith("0"):
@@ -36,7 +42,7 @@ def load_styles() -> None:
 
 
 def topbar() -> None:
-    st.markdown(
+    _render_html(
         """
         <div class="stem-topline">
           <div class="stem-brand">
@@ -47,8 +53,7 @@ def topbar() -> None:
           </div>
           <div class="stem-topline-meta">STEM Bootcamp · January 2027</div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
@@ -57,7 +62,7 @@ def hero(poster_path: str, navigate_to_register: Callable[[str], None]) -> None:
     nagalama = CAMP_VENUES["nagalama"]
     copy_column, image_column = st.columns([1.15, 0.85], gap="large")
     with copy_column:
-        st.markdown(
+        _render_html(
             f"""
             <section class="stem-hero-copy">
               <div class="stem-kicker">STEM Academy · January 2027 · Uganda</div>
@@ -81,8 +86,7 @@ def hero(poster_path: str, navigate_to_register: Callable[[str], None]) -> None:
                 </div>
               </div>
             </section>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         primary_col, secondary_col = st.columns(2, gap="small")
         with primary_col:
@@ -111,15 +115,14 @@ def hero(poster_path: str, navigate_to_register: Callable[[str], None]) -> None:
 
 def section_heading(kicker: str, title: str, intro: str = "") -> None:
     intro_html = f'<p class="stem-section-intro">{escape(intro)}</p>' if intro else ""
-    st.markdown(
+    _render_html(
         f"""
         <div class="stem-section">
           <div class="stem-kicker">{escape(kicker)}</div>
           <h2>{escape(title)}</h2>
           {intro_html}
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
@@ -127,34 +130,26 @@ def why_attend_and_venues() -> None:
     why_col, venues_col = st.columns([1.05, 0.95], gap="large")
     with why_col:
         items_html = "".join(
-            f"""
-            <li class="stem-why-item">
-              <div class="stem-why-check" aria-hidden="true">✓</div>
-              <div>
-                <strong>{escape(item["title"])}</strong>
-                <span>{escape(item["detail"])}</span>
-              </div>
-            </li>
-            """
+            f'<li class="stem-why-item">'
+            f'<div class="stem-why-check" aria-hidden="true">✓</div>'
+            f'<div class="stem-why-text"><strong>{escape(item["title"])}</strong>'
+            f'<span>{escape(item["detail"])}</span></div>'
+            f"</li>"
             for item in WHY_ATTEND
         )
-        st.markdown(
-            f'<ul class="stem-why-list">{items_html}</ul>',
-            unsafe_allow_html=True,
-        )
+        _render_html(f'<ul class="stem-why-list">{items_html}</ul>')
     with venues_col:
         for venue in CAMP_VENUES.values():
-            st.markdown(
+            _render_html(
                 f"""
-                <div class="stem-card" style="margin-bottom: 0.9rem;">
+                <div class="stem-card stem-venue-card">
                   <div class="stem-meta-line">{escape(venue["location"])} · {escape(venue["format"])}</div>
                   <h3>{escape(venue["name"])}</h3>
                   <div class="stem-venue-date">{escape(venue["dates"])}</div>
                   <p>Registration fee: <strong class="stem-mono">UGX {REGISTRATION_FEE_UGX:,.0f}</strong> ·
                   Optional Makerere University group transport available.</p>
                 </div>
-                """,
-                unsafe_allow_html=True,
+                """
             )
 
 
@@ -162,19 +157,14 @@ def programme_showcase(curriculum_poster_path: str) -> None:
     tracks_col, poster_col = st.columns([1.25, 0.85], gap="large")
     with tracks_col:
         cards_html = "".join(
-            f"""
-            <article class="stem-track-card tone-{escape(item["tone"])}">
-              <div class="stem-track-num">{escape(item["index"])}</div>
-              <h4>{escape(item["title"])}</h4>
-              <p>{escape(item["description"])}</p>
-            </article>
-            """
+            f'<article class="stem-track-card tone-{escape(item["tone"])}">'
+            f'<div class="stem-track-num">{escape(item["index"])}</div>'
+            f'<h4>{escape(item["title"])}</h4>'
+            f'<p>{escape(item["description"])}</p>'
+            f"</article>"
             for item in PROGRAMME
         )
-        st.markdown(
-            f'<div class="stem-track-grid">{cards_html}</div>',
-            unsafe_allow_html=True,
-        )
+        _render_html(f'<div class="stem-track-grid">{cards_html}</div>')
     with poster_col:
         st.image(
             curriculum_poster_path,
@@ -193,16 +183,14 @@ def code_buddy_showcase(code_buddy_path: str) -> None:
         )
     with copy_col:
         pillars_html = "".join(
-            f"""
-            <div class="stem-buddy-card">
-              <span>{escape(pillar["step"])}</span>
-              <h4>{escape(pillar["title"])}</h4>
-              <p>{escape(pillar["description"])}</p>
-            </div>
-            """
+            f'<div class="stem-buddy-card">'
+            f'<span>{escape(pillar["step"])}</span>'
+            f'<h4>{escape(pillar["title"])}</h4>'
+            f'<p>{escape(pillar["description"])}</p>'
+            f"</div>"
             for pillar in CODE_BUDDY_PILLARS
         )
-        st.markdown(
+        _render_html(
             f"""
             <div class="stem-card">
               <div class="stem-meta-line">Mentorship Model · Code Buddy</div>
@@ -214,8 +202,7 @@ def code_buddy_showcase(code_buddy_path: str) -> None:
               </p>
               <div class="stem-buddy-grid">{pillars_html}</div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
 
@@ -223,15 +210,13 @@ def camp_activities_showcase(activities_poster_path: str) -> None:
     list_col, poster_col = st.columns([1.15, 0.85], gap="large")
     with list_col:
         groups_html = "".join(
-            f"""
-            <div class="stem-activity-group">
-              <h4>{escape(group["category"])}</h4>
-              <p>{escape(" · ".join(group["items"]))}</p>
-            </div>
-            """
+            f'<div class="stem-activity-group">'
+            f'<h4>{escape(group["category"])}</h4>'
+            f'<p>{escape(" · ".join(group["items"]))}</p>'
+            f"</div>"
             for group in CAMP_ACTIVITIES_GROUPS
         )
-        st.markdown(
+        _render_html(
             f"""
             <section class="stem-activities-band">
               <div class="stem-kicker">Play · Connect · Build Together</div>
@@ -242,8 +227,7 @@ def camp_activities_showcase(activities_poster_path: str) -> None:
               </p>
               <div class="stem-activity-groups">{groups_html}</div>
             </section>
-            """,
-            unsafe_allow_html=True,
+            """
         )
     with poster_col:
         st.image(
@@ -256,15 +240,14 @@ def camp_activities_showcase(activities_poster_path: str) -> None:
 def registration_pathways(navigate_to_register: Callable[[str], None]) -> None:
     first, second = st.columns(2, gap="large")
     with first:
-        st.markdown(
+        _render_html(
             """
             <div class="stem-card stem-pathway">
               <div class="stem-meta-line">Step 01 · Enrollment</div>
               <h3>New participant?</h3>
               <p>Choose your January 2027 venue, register once, and save your unique Registration ID.</p>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         st.button(
             "Go to New Registration →",
@@ -274,15 +257,14 @@ def registration_pathways(navigate_to_register: Callable[[str], None]) -> None:
             use_container_width=True,
         )
     with second:
-        st.markdown(
+        _render_html(
             """
             <div class="stem-card stem-pathway">
               <div class="stem-meta-line">Step 02 · Payment &amp; Verification</div>
               <h3>Already registered?</h3>
               <p>Enter your registered email and Registration ID to submit payment details or check status.</p>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         st.button(
             "Check Status / Submit Payment →",
@@ -296,7 +278,7 @@ def registration_pathways(navigate_to_register: Callable[[str], None]) -> None:
 def footer() -> None:
     primary_phone = escape(_format_ug_phone(CONTACT_NUMBER))
     secondary_phone = escape(_format_ug_phone(SECONDARY_CONTACT_NUMBER))
-    st.markdown(
+    _render_html(
         f"""
         <footer class="stem-footer">
           <div class="stem-kicker">STEM Academy · Bootcamp 2027</div>
@@ -317,6 +299,5 @@ def footer() -> None:
           </div>
           <p class="stem-footer-copy">{escape(EVENT_TAGLINE)}</p>
         </footer>
-        """,
-        unsafe_allow_html=True,
+        """
     )
