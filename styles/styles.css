@@ -58,7 +58,7 @@ h6 {
 
 .block-container {
     max-width: 1180px;
-    padding: 0.75rem 1.75rem 3rem;
+    padding: 2.25rem 1.75rem 3rem;
 }
 
 [data-testid="stColumn"],
@@ -683,12 +683,23 @@ div[data-testid="stImage"] img {
 /* Mobile-first breakpoints for monitoring cleanly on phones */
 @media (max-width: 768px) {
     .block-container {
-        padding: 0.5rem 0.9rem 2.25rem;
+        padding: 3.25rem 0.9rem 2.25rem;
     }
 
+    [data-testid="stHorizontalBlock"],
     .stHorizontalBlock {
         flex-direction: column !important;
+        align-items: stretch !important;
         gap: 1rem !important;
+    }
+
+    [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+    [data-testid="stHorizontalBlock"] > [data-testid="column"],
+    .stHorizontalBlock > div {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
     }
 
     .stem-topline {
@@ -700,21 +711,31 @@ div[data-testid="stImage"] img {
     }
 
     div[data-testid="stRadio"] > div[role="radiogroup"] > label {
-        padding: 0.4rem 0.5rem;
+        min-width: 0;
+        padding: 0.45rem 0.55rem;
     }
 
     div[data-testid="stRadio"] > div[role="radiogroup"] > label p {
         font-size: 0.84rem !important;
+        white-space: normal;
+        line-height: 1.25;
     }
 
     [data-testid="stHorizontalBlock"]:has(.stem-hero-copy) {
-        padding: 1.15rem;
+        padding: 1.2rem;
         border-radius: 18px;
         margin: 0.75rem 0 1.75rem;
     }
 
     .stem-hero-copy {
+        width: 100%;
         padding: 0;
+    }
+
+    .stem-hero-copy h1 {
+        font-size: clamp(1.85rem, 8.2vw, 2.5rem);
+        overflow-wrap: normal;
+        word-break: normal;
     }
 
     .stem-hero-venues,
@@ -738,8 +759,7 @@ div[data-testid="stImage"] img {
 
 @media (max-width: 420px) {
     .block-container {
-        padding-left: 0.7rem;
-        padding-right: 0.7rem;
+        padding: 3.25rem 0.7rem 2rem;
     }
 
     .stem-brand {
@@ -751,7 +771,7 @@ div[data-testid="stImage"] img {
     }
 
     .stem-hero-copy h1 {
-        font-size: 2rem;
+        font-size: clamp(1.7rem, 7.8vw, 2.15rem);
     }
 }
 
