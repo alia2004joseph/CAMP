@@ -12,8 +12,14 @@ from utils.constants import (
     CODE_BUDDY_PILLARS,
     CONTACT_NUMBER,
     EVENT_TAGLINE,
+    GUIDANCE_CONTACT_NAME,
+    GUIDANCE_WHATSAPP_NUMBER,
+    GUIDANCE_WHATSAPP_URL,
     PAYMENT_CODE,
+    PAYMENT_NETWORK,
     PAYMENT_RECIPIENT,
+    PAYMENT_TRANSACTION_ID_LENGTH,
+    PAYMENT_USSD,
     PROGRAMME,
     REGISTRATION_FEE_UGX,
     SECONDARY_CONTACT_NUMBER,
@@ -276,9 +282,87 @@ def registration_pathways(navigate_to_register: Callable[[str], None]) -> None:
         )
 
 
+def airtel_payment_guide() -> None:
+    """Render the Airtel-only Merchant ID 6701543 payment guide card."""
+    digit_boxes = "".join(
+        f'<span class="stem-airtel-digit">{escape(ch)}</span>' for ch in PAYMENT_CODE
+    )
+    primary_phone = escape(_format_ug_phone(CONTACT_NUMBER))
+    secondary_phone = escape(_format_ug_phone(SECONDARY_CONTACT_NUMBER))
+    _render_html(
+        f"""
+        <section class="stem-airtel-guide" aria-label="Airtel Money Payment Guide">
+          <div class="stem-airtel-card">
+            <div class="stem-airtel-badge">{escape(PAYMENT_NETWORK.upper())} PAY · AIRTEL ONLY</div>
+            <div class="stem-airtel-sub">PAY CAMP FEE WITH AIRTEL MONEY</div>
+            <div class="stem-airtel-dial">Dial <span class="stem-mono">{escape(PAYMENT_USSD)}</span></div>
+            <div class="stem-airtel-label">MERCHANT ID</div>
+            <div class="stem-airtel-digits" aria-label="Merchant ID {escape(PAYMENT_CODE)}">{digit_boxes}</div>
+            <div class="stem-airtel-name">
+              <span>Registered Name</span>
+              <strong>{escape(PAYMENT_RECIPIENT)}</strong>
+            </div>
+            <div class="stem-airtel-fee">Fee: <strong class="stem-mono">UGX {REGISTRATION_FEE_UGX:,.0f}</strong></div>
+          </div>
+          <div class="stem-airtel-steps">
+            <div class="stem-kicker">How to Pay · {escape(PAYMENT_NETWORK)} Only</div>
+            <h4>Follow these steps on your Airtel line</h4>
+            <ol>
+              <li>Dial <strong class="stem-mono">{escape(PAYMENT_USSD)}</strong> on your <strong>Airtel Money</strong> line (Merchant ID <strong class="stem-mono">{escape(PAYMENT_CODE)}</strong> works for <strong>Airtel only</strong>).</li>
+              <li>Enter Merchant ID <strong class="stem-mono">{escape(PAYMENT_CODE)}</strong> and check that the prompt displays <strong>{escape(PAYMENT_RECIPIENT)}</strong>.</li>
+              <li>Enter amount <strong class="stem-mono">UGX {REGISTRATION_FEE_UGX:,.0f}</strong> and confirm with your PIN.</li>
+              <li>Save the <strong>{PAYMENT_TRANSACTION_ID_LENGTH}-digit Transaction ID</strong> from your confirmation SMS and submit it below for admin verification.</li>
+            </ol>
+            <p class="stem-airtel-note">
+              Need help with a payment? Call or WhatsApp <strong class="stem-mono">{primary_phone}</strong> or <strong class="stem-mono">{secondary_phone}</strong>.
+            </p>
+          </div>
+        </section>
+        """
+    )
+
+
+def assistance_guidance_card() -> None:
+    """Render registration & payment status guidance with WhatsApp contact for ALIA JOSEPH."""
+    guidance_phone = escape(_format_ug_phone(GUIDANCE_WHATSAPP_NUMBER))
+    primary_phone = escape(_format_ug_phone(CONTACT_NUMBER))
+    secondary_phone = escape(_format_ug_phone(SECONDARY_CONTACT_NUMBER))
+    _render_html(
+        f"""
+        <section class="stem-guidance-card" aria-label="Registration and Payment Guidance">
+          <div class="stem-guidance-head">
+            <div>
+              <div class="stem-kicker">Participant Assistance &amp; Guidance</div>
+              <h3>Need help registering or checking payment status?</h3>
+            </div>
+            <a class="stem-wa-btn" href="{escape(GUIDANCE_WHATSAPP_URL)}" target="_blank" rel="noopener noreferrer">
+              WhatsApp {escape(GUIDANCE_CONTACT_NAME)} →
+            </a>
+          </div>
+          <div class="stem-guidance-grid">
+            <div class="stem-guidance-step">
+              <strong>1. How to Register</strong>
+              <p>Choose Kitovu or Nagalama under <em>New Registration</em>, fill in student details (automatically standardized to UPPERCASE), submit once, and save your Registration ID.</p>
+            </div>
+            <div class="stem-guidance-step">
+              <strong>2. How to Pay &amp; Check Status</strong>
+              <p>Open <em>Check Status / Submit Payment</em>, enter your registered email, submit your {PAYMENT_TRANSACTION_ID_LENGTH}-digit Airtel Transaction ID, and download your QR receipt once Confirmed.</p>
+            </div>
+          </div>
+          <div class="stem-guidance-contact">
+            <span>Direct WhatsApp guidance: <strong class="stem-mono">{guidance_phone}</strong> · <strong>{escape(GUIDANCE_CONTACT_NAME)}</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Organizers: <strong class="stem-mono">{primary_phone}</strong> / <strong class="stem-mono">{secondary_phone}</strong></span>
+          </div>
+        </section>
+        """
+    )
+
+
 def footer(open_admin: Callable[[], None] | None = None, copyright_text: str = "") -> None:
     primary_phone = escape(_format_ug_phone(CONTACT_NUMBER))
     secondary_phone = escape(_format_ug_phone(SECONDARY_CONTACT_NUMBER))
+    guidance_phone = escape(_format_ug_phone(GUIDANCE_WHATSAPP_NUMBER))
     _render_html(
         f"""
         <footer class="stem-footer">
@@ -289,7 +373,9 @@ def footer(open_admin: Callable[[], None] | None = None, copyright_text: str = "
           <div class="stem-footer-meta">
             <span class="stem-mono">{primary_phone} · {secondary_phone}</span>
             <span aria-hidden="true">·</span>
-            <span>Pay code <strong class="stem-mono">{escape(PAYMENT_CODE)}</strong> ({escape(PAYMENT_RECIPIENT)})</span>
+            <span>WhatsApp Help: <strong class="stem-mono">{guidance_phone}</strong> ({escape(GUIDANCE_CONTACT_NAME)})</span>
+            <span aria-hidden="true">·</span>
+            <span>{escape(PAYMENT_NETWORK)} Only (<span class="stem-mono">{escape(PAYMENT_USSD)}</span>) ID <strong class="stem-mono">{escape(PAYMENT_CODE)}</strong> ({escape(PAYMENT_RECIPIENT)})</span>
           </div>
         </footer>
         """

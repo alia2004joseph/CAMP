@@ -1,3 +1,4 @@
 streamlit
 gspread
 fpdf2
+qrcode[pil]

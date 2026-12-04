@@ -192,19 +192,7 @@ def get_registration_for_payment(
         raise GoogleSheetsError("The registration email matched more than one record.")
 
     row = (matches[0] + [""] * len(SHEET_HEADERS))[: len(SHEET_HEADERS)]
-    return {
-        key: row[SHEET_HEADERS.index(key)]
-        for key in (
-            "Registration ID",
-            "Full Name",
-            "Email",
-            "Camp Venue",
-            "Camp Dates",
-            "Payment Amount",
-            "Payment Reference",
-            "Payment Status",
-        )
-    }
+    return {header: row[idx] for idx, header in enumerate(SHEET_HEADERS)}
 
 
 def add_registration(data: dict[str, str]) -> str:

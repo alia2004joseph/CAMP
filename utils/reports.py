@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from typing import Mapping
 
 import pandas as pd
@@ -15,12 +16,24 @@ except ModuleNotFoundError as exc:
     FPDF = None  # type: ignore[assignment,misc]
     _FPDF_IMPORT_ERROR = exc
 
+try:
+    import qrcode
+
+    _QRCODE_IMPORT_ERROR: Exception | None = None
+except ModuleNotFoundError as exc:
+    qrcode = None  # type: ignore[assignment]
+    _QRCODE_IMPORT_ERROR = exc
+
 from utils.constants import (
     CONTACT_NUMBER,
     EVENT_NAME,
     EVENT_TAGLINE,
+    GUIDANCE_CONTACT_NAME,
+    GUIDANCE_WHATSAPP_NUMBER,
     PAYMENT_CODE,
+    PAYMENT_NETWORK,
     PAYMENT_RECIPIENT,
+    PAYMENT_USSD,
     REGISTRATION_FEE_UGX,
     SECONDARY_CONTACT_NUMBER,
 )
@@ -115,6 +128,52 @@ def is_pdf_available() -> bool:
     return _FPDF_IMPORT_ERROR is None and FPDF is not None
 
 
+def is_qr_available() -> bool:
+    return _QRCODE_IMPORT_ERROR is None and qrcode is not None
+
+
+def build_receipt_qr_payload(record: Mapping[str, object]) -> str:
+    """Build compact offline check-in payload encoded into the receipt QR code."""
+    reg_id = str(record.get("Registration ID", "")).strip() or "-"
+    full_name = str(record.get("Full Name", "")).strip() or "-"
+    school = str(record.get("School", "")).strip()
+    student_class = str(record.get("Class", "")).strip()
+    school_line = f"{school} ({student_class})" if school and student_class else (school or student_class or "-")
+    venue = str(record.get("Camp Venue", "")).strip() or "-"
+    dates = str(record.get("Camp Dates", "")).strip() or "-"
+    status = str(record.get("Payment Status", "Confirmed")).strip() or "Confirmed"
+    ref = str(record.get("Payment Reference", "")).strip() or "-"
+    return "\n".join(
+        [
+            "STEM ACADEMY BOOTCAMP 2027",
+            f"ID: {reg_id}",
+            f"Name: {full_name}",
+            f"School: {school_line}",
+            f"Venue: {venue}",
+            f"Dates: {dates}",
+            f"Status: {status}",
+            f"Ref: {ref}",
+        ]
+    )
+
+
+def _build_qr_png_bytes(payload: str) -> bytes | None:
+    if _QRCODE_IMPORT_ERROR is not None or qrcode is None:
+        return None
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+    )
+    qr.add_data(payload)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#0b152b", back_color="white")
+    buffer = BytesIO()
+    img.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 def build_registrations_pdf(
     df: pd.DataFrame,
     report_title: str,
@@ -162,7 +221,8 @@ def build_registrations_pdf(
             self.set_font("Helvetica", "", 8)
             self.set_text_color(100, 116, 139)
             left_note = (
-                f"STEM Academy Bootcamp 2027 | Pay Code {PAYMENT_CODE} ({PAYMENT_RECIPIENT}) | "
+                f"STEM Academy Bootcamp 2027 | Airtel Pay Code {PAYMENT_CODE} "
+                f"({PAYMENT_NETWORK} Only - {PAYMENT_RECIPIENT}) | "
                 f"{_format_ug_phone_pdf(CONTACT_NUMBER)} / {_format_ug_phone_pdf(SECONDARY_CONTACT_NUMBER)}"
             )
             self.cell(220, 5, _pdf_safe(left_note))
@@ -381,53 +441,53 @@ def build_participant_receipt_pdf(record: dict[str, str]) -> bytes:
     if verified_at == "—":
         verified_at = current_eat_timestamp()
 
-    pdf.set_y(45)
+    pdf.set_y(43)
     pdf.set_fill_color(220, 252, 231)
     pdf.set_draw_color(134, 239, 172)
-    pdf.rect(16, 45, 178, 18, style="FD")
+    pdf.rect(16, 43, 178, 16, style="FD")
 
-    pdf.set_xy(21, 48.5)
+    pdf.set_xy(21, 46)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(22, 101, 52)
-    pdf.cell(95, 6, _pdf_safe("PAYMENT CONFIRMED"))
+    pdf.cell(95, 5.5, _pdf_safe("PAYMENT CONFIRMED"))
 
-    pdf.set_xy(116, 48.5)
+    pdf.set_xy(116, 46)
     pdf.set_font("Helvetica", "B", 10)
     pdf.set_text_color(11, 21, 43)
-    pdf.cell(73, 6, _pdf_safe(f"ID: {reg_id}"), align="R")
+    pdf.cell(73, 5.5, _pdf_safe(f"ID: {reg_id}"), align="R")
 
-    pdf.set_xy(21, 55)
+    pdf.set_xy(21, 52)
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_text_color(22, 101, 52)
-    pdf.cell(168, 5, _pdf_safe(f"Verified on {verified_at} (East Africa Time)"))
+    pdf.cell(168, 4.5, _pdf_safe(f"Verified on {verified_at} (East Africa Time)"))
 
     def draw_section(title: str, rows: list[tuple[str, str]], start_y: float) -> float:
         pdf.set_xy(16, start_y)
-        pdf.set_font("Helvetica", "B", 11)
+        pdf.set_font("Helvetica", "B", 10.5)
         pdf.set_text_color(11, 21, 43)
-        pdf.cell(0, 7, _pdf_safe(title), new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 6.5, _pdf_safe(title), new_x="LMARGIN", new_y="NEXT")
 
-        y = pdf.get_y() + 1.5
+        y = pdf.get_y() + 1.0
         for idx, (label, value) in enumerate(rows):
             fill_rgb = (248, 250, 252) if idx % 2 == 0 else (255, 255, 255)
             pdf.set_fill_color(*fill_rgb)
             pdf.set_draw_color(226, 232, 240)
 
             safe_val = _pdf_safe(value, "-")
-            pdf.set_font("Helvetica", "B", 9.5)
+            pdf.set_font("Helvetica", "B", 9.0)
             approx_lines = max(1, (len(safe_val) // 58) + 1)
-            row_h = max(9.5, approx_lines * 5.2 + 4.0)
+            row_h = max(8.4, approx_lines * 4.6 + 3.2)
 
             pdf.rect(16, y, 178, row_h, style="FD")
-            pdf.set_xy(20, y + 2.2)
-            pdf.set_font("Helvetica", "B", 9)
+            pdf.set_xy(20, y + 1.8)
+            pdf.set_font("Helvetica", "B", 8.8)
             pdf.set_text_color(71, 85, 105)
-            pdf.cell(52, 5.2, _pdf_safe(label))
+            pdf.cell(52, 4.8, _pdf_safe(label))
 
-            pdf.set_xy(74, y + 2.2)
-            pdf.set_font("Helvetica", "", 9.5)
+            pdf.set_xy(74, y + 1.8)
+            pdf.set_font("Helvetica", "", 9.0)
             pdf.set_text_color(15, 23, 42)
-            pdf.multi_cell(116, 5.2, safe_val, border=0, align="L")
+            pdf.multi_cell(116, 4.8, safe_val, border=0, align="L")
             y += row_h
         return y
 
@@ -448,7 +508,7 @@ def build_participant_receipt_pdf(record: dict[str, str]) -> bytes:
         ("Makerere Transport", str(record.get("Transport from Makerere", "No")) or "No"),
         ("Logistics & Notes", _row_logistics_summary(record)),
     ]
-    next_y = draw_section("Participant & Camp Details", participant_rows, 70.0)
+    next_y = draw_section("Participant & Camp Details", participant_rows, 64.0)
 
     amount_raw = str(record.get("Payment Amount", "")).strip()
     try:
@@ -459,33 +519,54 @@ def build_participant_receipt_pdf(record: dict[str, str]) -> bytes:
     payment_rows = [
         ("Payment Status", str(record.get("Payment Status", "Confirmed")) or "Confirmed"),
         ("Amount Paid", amount_fmt),
-        ("Payment Method", str(record.get("Payment Method", "")) or "Mobile Money"),
+        ("Payment Method", str(record.get("Payment Method", "")) or f"{PAYMENT_NETWORK} ({PAYMENT_USSD})"),
         ("Transaction Reference", str(record.get("Payment Reference", ""))),
-        ("Official Pay Code", f"{PAYMENT_CODE} ({PAYMENT_RECIPIENT})"),
+        ("Official Pay Code", f"{PAYMENT_CODE} ({PAYMENT_NETWORK} Only - {PAYMENT_RECIPIENT})"),
         ("Verification Notes", str(record.get("Verification Notes", "")) or "Verified by STEM Academy Admin"),
     ]
-    end_y = draw_section("Payment Details", payment_rows, next_y + 8.0)
+    end_y = draw_section("Payment Details", payment_rows, next_y + 5.5)
 
-    # Arrival instructions & contacts box
-    box_y = min(end_y + 9.0, 250.0)
+    # Check-in instructions, contacts & QR verification strip
+    qr_png = _build_qr_png_bytes(build_receipt_qr_payload(record))
+    strip_height = 36.0
+    box_y = max(end_y + 6.0, 236.0)
+    if box_y + strip_height > 282.0:
+        pdf.add_page()
+        box_y = 20.0
+
     pdf.set_fill_color(255, 247, 237)
     pdf.set_draw_color(254, 215, 170)
-    pdf.rect(16, box_y, 178, 22, style="FD")
-    pdf.set_xy(21, box_y + 3.5)
-    pdf.set_font("Helvetica", "B", 9)
+    pdf.rect(16, box_y, 178, strip_height, style="FD")
+
+    text_width = 132.0 if qr_png else 168.0
+    pdf.set_xy(21, box_y + 3.2)
+    pdf.set_font("Helvetica", "B", 9.0)
     pdf.set_text_color(124, 45, 18)
-    pdf.cell(0, 5, _pdf_safe("Check-in & Support Information"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(text_width, 5.0, _pdf_safe("Check-in & Support Information"), new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_x(21)
-    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_font("Helvetica", "", 8.2)
     pdf.multi_cell(
-        168,
-        4.6,
+        text_width,
+        4.3,
         _pdf_safe(
-            f"Please keep your Registration ID ({reg_id}) and this receipt for camp check-in at {venue}. "
-            f"Questions or travel updates? Call or WhatsApp {_format_ug_phone_pdf(CONTACT_NUMBER)} or "
-            f"{_format_ug_phone_pdf(SECONDARY_CONTACT_NUMBER)}."
+            f"Present Registration ID ({reg_id}) or scan this QR code for offline check-in at {venue}. "
+            f"Official Airtel Pay ({PAYMENT_USSD}): Merchant ID {PAYMENT_CODE} ({PAYMENT_NETWORK} Only). "
+            f"WhatsApp Guidance ({GUIDANCE_CONTACT_NAME}): {_format_ug_phone_pdf(GUIDANCE_WHATSAPP_NUMBER)}. "
+            f"Organizers: {_format_ug_phone_pdf(CONTACT_NUMBER)} / {_format_ug_phone_pdf(SECONDARY_CONTACT_NUMBER)}."
         ),
     )
+
+    if qr_png:
+        card_x = 160.0
+        card_y = box_y + 2.0
+        pdf.set_fill_color(255, 255, 255)
+        pdf.set_draw_color(203, 213, 225)
+        pdf.rect(card_x, card_y, 30.0, 32.0, style="FD")
+        pdf.image(BytesIO(qr_png), x=card_x + 2.0, y=card_y + 1.5, w=26.0, h=26.0)
+        pdf.set_xy(card_x, card_y + 27.6)
+        pdf.set_font("Helvetica", "B", 6.8)
+        pdf.set_text_color(11, 21, 43)
+        pdf.cell(30.0, 3.6, _pdf_safe("SCAN AT CHECK-IN"), align="C")
 
     return bytes(pdf.output())

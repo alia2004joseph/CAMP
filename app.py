@@ -1,6 +1,7 @@
 """STEM Academy Bootcamp 2027 — two-page Streamlit showcase and registration portal."""
 
 import hmac
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +11,8 @@ from streamlit.errors import StreamlitSecretNotFoundError
 
 from components.ui import (
     admin_kpi_strip,
+    airtel_payment_guide,
+    assistance_guidance_card,
     camp_activities_showcase,
     code_buddy_showcase,
     footer,
@@ -25,12 +28,13 @@ from components.ui import (
 )
 from utils.constants import (
     CAMP_VENUES,
-    CONTACT_NUMBER,
     EVENT_TAGLINE,
     PAYMENT_CODE,
+    PAYMENT_NETWORK,
     PAYMENT_RECIPIENT,
+    PAYMENT_TRANSACTION_ID_LENGTH,
+    PAYMENT_USSD,
     REGISTRATION_FEE_UGX,
-    SECONDARY_CONTACT_NUMBER,
     VOLUNTEER_ROLES,
 )
 from utils.google_sheets import (
@@ -44,11 +48,15 @@ from utils.google_sheets import (
 )
 from utils.validation import (
     is_valid_email,
+    normalize_email,
+    normalize_transaction_id,
+    normalize_uppercase_text,
     validate_payment,
     validate_registration,
 )
 from utils.reports import (
     PdfGenerationError,
+    build_participant_receipt_pdf,
     build_registrations_pdf,
     format_eat_timestamp,
     is_pdf_available,
@@ -147,27 +155,36 @@ def _selected_venue(venue_key: str) -> dict:
 
 
 def _show_payment_instructions() -> None:
-    st.info(f"Registration fee: UGX {REGISTRATION_FEE_UGX:,.0f}")
-    st.markdown(
-        f'<div class="stem-notice"><strong>Payment code:</strong> <span class="stem-mono">{PAYMENT_CODE}</span><br>'
-        f'<strong>Recipient:</strong> {PAYMENT_RECIPIENT}<br>'
-        f'<strong>Support (Call / WhatsApp):</strong> +256 {CONTACT_NUMBER[1:4]} {CONTACT_NUMBER[4:7]} {CONTACT_NUMBER[7:]} / '
-        f'+256 {SECONDARY_CONTACT_NUMBER[1:4]} {SECONDARY_CONTACT_NUMBER[4:7]} {SECONDARY_CONTACT_NUMBER[7:]}<br>'
-        "Follow the organizers’ official payment instructions. Registration alone does not confirm payment.</div>",
-        unsafe_allow_html=True,
+    st.info(
+        f"Registration fee: UGX {REGISTRATION_FEE_UGX:,.0f} · "
+        f"{PAYMENT_NETWORK} Only (Dial {PAYMENT_USSD} · Merchant ID {PAYMENT_CODE} · {PAYMENT_RECIPIENT})"
     )
+    airtel_payment_guide()
 
 
 def _payment_submission(registration_id: str) -> None:
     st.markdown("### Submit payment details")
-    st.caption("Only submit these details after making a payment. A transaction reference never confirms payment automatically.")
+    st.caption(
+        f"Only submit these details after completing your {PAYMENT_NETWORK} transfer. "
+        f"Enter the {PAYMENT_TRANSACTION_ID_LENGTH}-digit Transaction ID from your SMS confirmation."
+    )
     with st.form("payment_details_form"):
-        reference = st.text_input("Payment transaction/reference ID")
+        reference = st.text_input(
+            f"Airtel Money Transaction ID ({PAYMENT_TRANSACTION_ID_LENGTH} digits)",
+            placeholder="e.g. 123456789012",
+            max_chars=24,
+        )
         amount = st.number_input("Amount paid (UGX)", min_value=0, step=1000)
-        method = st.text_input("Payment method (if applicable)")
+        method = st.text_input("Payment method", value=f"{PAYMENT_NETWORK} ({PAYMENT_USSD})")
         submit_payment = st.form_submit_button("Submit payment details", use_container_width=True)
     if submit_payment:
-        payment_data = {"reference": reference, "amount": amount, "method": method}
+        cleaned_reference = normalize_transaction_id(reference)
+        cleaned_method = normalize_uppercase_text(method)
+        payment_data = {
+            "reference": cleaned_reference,
+            "amount": amount,
+            "method": cleaned_method,
+        }
         errors = validate_payment(payment_data)
         if errors:
             for error in errors:
@@ -184,7 +201,8 @@ def _payment_submission(registration_id: str) -> None:
         st.session_state["payment_resume_record"] = {
             **st.session_state["payment_resume_record"],
             "Payment Amount": str(int(amount)),
-            "Payment Reference": reference.strip(),
+            "Payment Reference": cleaned_reference,
+            "Payment Method": cleaned_method,
             "Payment Status": "Pending Verification",
         }
         st.rerun()
@@ -232,6 +250,7 @@ def _new_registration_section() -> None:
     )
 
     st.subheader("Student information")
+    st.caption("Student names, schools, classes, and project names are automatically formatted in UPPERCASE.")
     full_name = st.text_input("Full name", key="registration_full_name")
     email = st.text_input("Email address", key="registration_email")
     school = st.text_input("School", key="registration_school")
@@ -279,17 +298,17 @@ def _new_registration_section() -> None:
         return
 
     data = {
-        "Full Name": full_name.strip(),
-        "Email": email.strip(),
-        "School": school.strip(),
-        "Class": student_class.strip(),
+        "Full Name": normalize_uppercase_text(full_name),
+        "Email": normalize_email(email),
+        "School": normalize_uppercase_text(school),
+        "Class": normalize_uppercase_text(student_class),
         "Camp Venue": venue["name"],
         "Camp Dates": venue["dates"],
         "Volunteer Interest": volunteer,
         "Volunteer Roles": ", ".join(roles),
         "Transport from Makerere": transport,
         "Project Showcase": showcase,
-        "Project Name": project_name.strip(),
+        "Project Name": normalize_uppercase_text(project_name),
         "Project Team Size": str(int(team_size)) if showcase == "Yes" and team_size else "",
         "Registration Status": "Registered",
         "Payment Amount": "",
@@ -307,7 +326,7 @@ def _new_registration_section() -> None:
         return
 
     try:
-        if is_duplicate_email(email):
+        if is_duplicate_email(data["Email"]):
             st.warning(
                 "A registration already exists for this email. Switch to "
                 "**Check Status / Submit Payment** above and enter your registered email."
@@ -321,14 +340,8 @@ def _new_registration_section() -> None:
     st.session_state["registration_id"] = registration_id
     st.session_state["registration_venue"] = venue_key
     st.session_state["payment_resume_record"] = {
+        **data,
         "Registration ID": registration_id,
-        "Full Name": data["Full Name"],
-        "Email": data["Email"],
-        "Camp Venue": data["Camp Venue"],
-        "Camp Dates": data["Camp Dates"],
-        "Payment Amount": "",
-        "Payment Reference": "",
-        "Payment Status": "Pending Verification",
     }
     st.rerun()
 
@@ -342,7 +355,7 @@ def _payment_status_section() -> None:
         if not resume_submitted:
             _show_payment_instructions()
             return
-        cleaned_email = resume_email.strip()
+        cleaned_email = normalize_email(resume_email)
         if not cleaned_email:
             st.error("Enter your registered email address.")
             return
@@ -416,7 +429,32 @@ def _payment_status_section() -> None:
             st.error("The saved payment amount is invalid. Please contact the organizers.")
         else:
             st.write(f"**Amount submitted:** UGX {amount_paid:,.0f}")
-        if payment_status == "Rejected":
+        if payment_status == "Confirmed":
+            st.success(
+                "Payment confirmed. Download your official QR-coded receipt PDF below for camp check-in."
+            )
+            if is_pdf_available():
+                try:
+                    receipt_pdf = build_participant_receipt_pdf(payment_record)
+                except PdfGenerationError as exc:
+                    st.warning(str(exc))
+                else:
+                    safe_id = re.sub(
+                        r"[^A-Za-z0-9_-]+",
+                        "_",
+                        str(payment_record.get("Registration ID", "receipt")),
+                    )
+                    st.download_button(
+                        "Download Official Receipt (PDF)",
+                        data=receipt_pdf,
+                        file_name=f"STEM_Bootcamp_2027_Receipt_{safe_id}.pdf",
+                        mime="application/pdf",
+                        key="download_status_receipt_pdf",
+                        use_container_width=True,
+                    )
+            else:
+                st.info("PDF receipt generation requires fpdf2. Ensure requirements.txt is updated on Streamlit Cloud.")
+        elif payment_status == "Rejected":
             st.warning("Contact the organizers for help with a rejected payment.")
         elif payment_status == "Pending Verification":
             st.caption("Your payment details were submitted and are waiting for manual verification.")
@@ -447,6 +485,8 @@ def register_and_status_page() -> None:
         _new_registration_section()
     else:
         _payment_status_section()
+
+    assistance_guidance_card()
 
 
 def _configured_admin_passwords() -> list[str]:

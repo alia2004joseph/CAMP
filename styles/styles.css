@@ -600,6 +600,246 @@ div[data-testid="stImage"] img {
     line-height: 1.6;
 }
 
+/* Airtel Money Pay visual guide & WhatsApp assistance cards */
+.stem-airtel-guide {
+    display: grid;
+    grid-template-columns: minmax(250px, 0.95fr) minmax(0, 1.35fr);
+    gap: 1rem;
+    margin: 0.75rem 0 1rem;
+    align-items: stretch;
+}
+
+.stem-airtel-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1.25rem 1.15rem;
+    border-radius: 18px;
+    background: linear-gradient(155deg, #d91414 0%, #a50e0e 100%);
+    color: #ffffff;
+    box-shadow: 0 14px 30px rgba(185, 28, 28, 0.22);
+}
+
+.stem-airtel-badge {
+    display: inline-block;
+    padding: 0.24rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    color: #ffffff;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+}
+
+.stem-airtel-sub {
+    margin-top: 0.55rem;
+    color: #fee2e2;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.stem-airtel-dial {
+    margin: 0.45rem 0 0.75rem;
+    padding: 0.3rem 0.95rem;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #991b1b;
+    font-family: var(--camp-display) !important;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.stem-airtel-label {
+    color: #fecaca;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.35rem;
+}
+
+.stem-airtel-digits {
+    display: flex;
+    justify-content: center;
+    gap: 0.28rem;
+    padding: 0.25rem;
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.stem-airtel-digit {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 36px;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #0b152b;
+    font-family: var(--camp-mono) !important;
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+
+.stem-airtel-name {
+    margin-top: 0.75rem;
+}
+
+.stem-airtel-name span {
+    display: block;
+    color: #fecaca;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.stem-airtel-name strong {
+    display: block;
+    margin-top: 0.12rem;
+    color: #ffffff;
+    font-family: var(--camp-display) !important;
+    font-size: 0.98rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.stem-airtel-fee {
+    margin-top: 0.55rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+    background: rgba(11, 21, 43, 0.28);
+    color: #fef08a;
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.stem-airtel-steps {
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--camp-line);
+    border-radius: 18px;
+    background: var(--camp-surface);
+}
+
+.stem-airtel-steps h4 {
+    margin: 0.25rem 0 0.6rem;
+    color: var(--camp-navy);
+    font-size: 1.04rem;
+    font-weight: 800;
+}
+
+.stem-airtel-steps ol {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--camp-ink);
+    font-size: 0.92rem;
+    line-height: 1.62;
+}
+
+.stem-airtel-steps ol li + li {
+    margin-top: 0.35rem;
+}
+
+.stem-airtel-note {
+    margin: 0.8rem 0 0;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--camp-line);
+    color: var(--camp-muted);
+    font-size: 0.85rem;
+}
+
+.stem-guidance-card {
+    margin: 1.25rem 0 0.35rem;
+    padding: 1.15rem 1.25rem;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #16a34a;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 8px 22px rgba(11, 21, 43, 0.05);
+}
+
+.stem-guidance-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.stem-guidance-head h3 {
+    margin: 0.2rem 0 0;
+    color: var(--camp-navy);
+    font-size: 1.06rem;
+    font-weight: 800;
+}
+
+.stem-wa-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0.5rem 1rem;
+    border-radius: 10px;
+    background: #15803d;
+    color: #ffffff !important;
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-decoration: none !important;
+    white-space: nowrap;
+}
+
+.stem-wa-btn:hover {
+    background: #166534;
+    color: #ffffff !important;
+}
+
+.stem-guidance-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+}
+
+.stem-guidance-step {
+    padding: 0.8rem 0.9rem;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid var(--camp-line);
+}
+
+.stem-guidance-step strong {
+    display: block;
+    color: var(--camp-navy);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.stem-guidance-step p {
+    margin: 0.28rem 0 0;
+    color: var(--camp-muted);
+    font-size: 0.84rem;
+    line-height: 1.5;
+}
+
+.stem-guidance-contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.65rem;
+    margin-top: 0.85rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--camp-line);
+    color: var(--camp-muted);
+    font-size: 0.84rem;
+}
+
+.stem-guidance-contact strong {
+    color: var(--camp-navy);
+}
+
 /* Compact footer */
 .stem-footer {
     display: flex;
@@ -759,6 +999,13 @@ div[data-testid="stImage"] img {
 [data-testid="stTextArea"] textarea::placeholder {
     color: #94a3b8 !important;
     -webkit-text-fill-color: #94a3b8 !important;
+}
+
+input[aria-label="Full name"],
+input[aria-label="School"],
+input[aria-label="Class"],
+input[aria-label="Project name (optional)"] {
+    text-transform: uppercase;
 }
 
 [data-baseweb="select"] span,
@@ -1174,8 +1421,14 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
     .stem-hero-venues,
     .stem-track-grid,
     .stem-buddy-grid,
-    .stem-activity-groups {
+    .stem-activity-groups,
+    .stem-airtel-guide,
+    .stem-guidance-grid {
         grid-template-columns: 1fr;
+    }
+
+    .stem-wa-btn {
+        width: 100%;
     }
 
     .stem-section {

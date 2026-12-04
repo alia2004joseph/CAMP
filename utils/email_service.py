@@ -15,8 +15,13 @@ from streamlit.errors import StreamlitSecretNotFoundError
 from utils.constants import (
     CONTACT_NUMBER,
     EVENT_TAGLINE,
+    GUIDANCE_CONTACT_NAME,
+    GUIDANCE_WHATSAPP_NUMBER,
     PAYMENT_CODE,
+    PAYMENT_NETWORK,
     PAYMENT_RECIPIENT,
+    PAYMENT_TRANSACTION_ID_LENGTH,
+    PAYMENT_USSD,
     REGISTRATION_FEE_UGX,
     SECONDARY_CONTACT_NUMBER,
 )
@@ -98,13 +103,14 @@ def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
 
     primary_phone = _format_ug_phone(CONTACT_NUMBER)
     secondary_phone = _format_ug_phone(SECONDARY_CONTACT_NUMBER)
+    guidance_phone = _format_ug_phone(GUIDANCE_WHATSAPP_NUMBER)
     subject = _safe_header(f"STEM Bootcamp 2027 · Payment Confirmed ({reg_id})")
 
     text_lines = [
         f"Hello {full_name},",
         "",
         "Your payment for STEM Academy – STEM Bootcamp 2027 has been CONFIRMED.",
-        "Your Official Registration & Payment Receipt PDF is attached to this email.",
+        "Your Official Registration & Payment Receipt PDF (including your check-in QR code) is attached to this email.",
         "",
         f"Registration ID: {reg_id}",
         f"Camp Venue: {venue}",
@@ -118,8 +124,9 @@ def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
     text_lines.extend(
         [
             "",
-            "Please bring your Registration ID or attached PDF receipt for check-in on arrival day.",
-            f"Need help? Call or WhatsApp {primary_phone} or {secondary_phone}.",
+            "Please bring your Registration ID or the attached QR-coded PDF receipt for check-in on arrival day.",
+            f"Need registration or status guidance? WhatsApp {GUIDANCE_CONTACT_NAME} on {guidance_phone}.",
+            f"Organizer support: {primary_phone} or {secondary_phone}.",
             "",
             f"STEM Academy – {EVENT_TAGLINE}",
         ]
@@ -143,7 +150,7 @@ def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
       <div style="padding:22px 24px;">
         <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Hello <strong>{escape(full_name)}</strong>,</p>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155;">
-          Thank you for registering for <strong>STEM Bootcamp 2027</strong>. Your payment has been verified and your spot is confirmed. Your official PDF payment receipt is attached to this email.
+          Thank you for registering for <strong>STEM Bootcamp 2027</strong>. Your payment has been verified and your spot is confirmed. Your official PDF receipt with an offline check-in QR code is attached to this email.
         </p>
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:18px;">
           <table style="width:100%;border-collapse:collapse;">
@@ -157,10 +164,10 @@ def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
           </table>
         </div>
         <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#334155;">
-          Please present your Registration ID (<strong>{escape(reg_id)}</strong>) or the attached receipt PDF on arrival day.
+          Please present your Registration ID (<strong>{escape(reg_id)}</strong>) or the attached QR receipt PDF on arrival day.
         </p>
         <p style="margin:0;font-size:13px;color:#64748b;line-height:1.5;">
-          Questions or WhatsApp support: <strong>{escape(primary_phone)}</strong> · <strong>{escape(secondary_phone)}</strong>
+          WhatsApp guidance: <strong>{escape(GUIDANCE_CONTACT_NAME)} ({escape(guidance_phone)})</strong> · Organizers: <strong>{escape(primary_phone)}</strong> · <strong>{escape(secondary_phone)}</strong>
         </p>
       </div>
     </div>
@@ -177,6 +184,7 @@ def _build_rejected_bodies(record: dict[str, str]) -> tuple[str, str, str]:
     notes = str(record.get("Verification Notes", "")).strip()
     primary_phone = _format_ug_phone(CONTACT_NUMBER)
     secondary_phone = _format_ug_phone(SECONDARY_CONTACT_NUMBER)
+    guidance_phone = _format_ug_phone(GUIDANCE_WHATSAPP_NUMBER)
     subject = _safe_header(f"STEM Bootcamp 2027 · Payment Verification Update ({reg_id})")
 
     reason_text = notes or "The submitted transaction reference could not be matched to a completed payment."
@@ -189,8 +197,10 @@ def _build_rejected_bodies(record: dict[str, str]) -> tuple[str, str, str]:
         f"Submitted Reference: {ref}",
         f"Reason / Notes: {reason_text}",
         "",
-        f"Please verify your transfer to Payment Code {PAYMENT_CODE} ({PAYMENT_RECIPIENT}, UGX {REGISTRATION_FEE_UGX:,}) "
-        f"and contact our team via Call or WhatsApp on {primary_phone} or {secondary_phone} for quick assistance.",
+        f"Please verify your {PAYMENT_TRANSACTION_ID_LENGTH}-digit Airtel Money transaction ID to Merchant ID {PAYMENT_CODE} "
+        f"({PAYMENT_NETWORK} only · Dial {PAYMENT_USSD} · {PAYMENT_RECIPIENT} · UGX {REGISTRATION_FEE_UGX:,}).",
+        f"For quick guidance via WhatsApp, contact {GUIDANCE_CONTACT_NAME} on {guidance_phone}, "
+        f"or call {primary_phone} / {secondary_phone}.",
         "",
         f"STEM Academy – {EVENT_TAGLINE}",
     ]
@@ -213,10 +223,11 @@ def _build_rejected_bodies(record: dict[str, str]) -> tuple[str, str, str]:
           <div style="margin-top:6px;"><strong>Organizer Note:</strong> {escape(reason_text)}</div>
         </div>
         <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#334155;">
-          Please double-check your transfer to Payment Code <strong>{escape(PAYMENT_CODE)}</strong> ({escape(PAYMENT_RECIPIENT)} · UGX {REGISTRATION_FEE_UGX:,}) and reach out to us so we can resolve this promptly.
+          Please verify your <strong>{PAYMENT_TRANSACTION_ID_LENGTH}-digit transaction ID</strong> for <strong>{escape(PAYMENT_NETWORK)} Only</strong>
+          (Dial <strong>{escape(PAYMENT_USSD)}</strong> · Merchant ID <strong>{escape(PAYMENT_CODE)}</strong> · <strong>{escape(PAYMENT_RECIPIENT)}</strong> · UGX {REGISTRATION_FEE_UGX:,}).
         </p>
         <p style="margin:0;font-size:13px;color:#64748b;line-height:1.5;">
-          Support Call / WhatsApp: <strong>{escape(primary_phone)}</strong> · <strong>{escape(secondary_phone)}</strong>
+          WhatsApp guidance: <strong>{escape(GUIDANCE_CONTACT_NAME)} ({escape(guidance_phone)})</strong> · Organizers: <strong>{escape(primary_phone)}</strong> · <strong>{escape(secondary_phone)}</strong>
         </p>
       </div>
     </div>
