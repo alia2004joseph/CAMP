@@ -435,19 +435,24 @@ def register_and_status_page() -> None:
 
 
 def _login_admin() -> bool:
-    st.button(
-        "← Back to Showcase",
-        key="admin_login_back",
-        on_click=_exit_admin,
-    )
     try:
         configured_password = str(st.secrets.get("admin_password", ""))
     except StreamlitSecretNotFoundError:
         configured_password = ""
     if not configured_password:
+        st.button(
+            "← Back to Showcase",
+            key="admin_login_back",
+            on_click=_exit_admin,
+        )
         st.error("Admin access is not configured. Set admin_password in Streamlit secrets.")
         return False
     if not st.session_state.get("admin_authenticated", False):
+        st.button(
+            "← Back to Showcase",
+            key="admin_login_back",
+            on_click=_exit_admin,
+        )
         st.title("Administrator access")
         with st.form("admin_login"):
             password = st.text_input("Admin password", type="password")
@@ -596,7 +601,18 @@ def main() -> None:
     if st.session_state.get("public_navigation") not in PUBLIC_PAGES:
         st.session_state["public_navigation"] = "Showcase"
 
-    topbar()
+    brand_col, admin_col = st.columns([5.2, 1], gap="small")
+    with brand_col:
+        topbar()
+    with admin_col:
+        st.markdown('<span class="stem-admin-trigger-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
+        st.button(
+            "Admin",
+            key="top_admin_access",
+            on_click=_open_admin,
+            use_container_width=True,
+        )
+
     selected = st.radio(
         "Main navigation",
         PUBLIC_PAGES,
@@ -611,17 +627,7 @@ def main() -> None:
         register_and_status_page()
 
     footer()
-    copy_col, admin_col = st.columns([5, 1], gap="small")
-    with copy_col:
-        st.caption(f"© {datetime.now().year} STEM Academy · {EVENT_TAGLINE}")
-    with admin_col:
-        st.markdown('<span class="stem-admin-trigger-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
-        st.button(
-            "Admin",
-            key="footer_admin_access",
-            on_click=_open_admin,
-            use_container_width=True,
-        )
+    st.caption(f"© {datetime.now().year} STEM Academy · {EVENT_TAGLINE}")
 
 
 if __name__ == "__main__":
