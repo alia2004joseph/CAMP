@@ -4,8 +4,9 @@ A streamlined Streamlit registration portal for the two January 2027 STEM Bootca
 The project uses the reusable Streamlit, validation, and Google Sheets patterns
 from CODE-BUDDY, but has its own code, schema, credentials, and spreadsheet setting.
 
-The public site follows the supplied STEM Academy reference with Home,
-Programme, Camp Activities, Register, Payment / Status, and Contact pages.
+The public site follows the supplied STEM Academy reference across two streamlined pages:
+**Showcase** (hero flyer, venues, What Students Will Learn, Code Buddy mentorship,
+20+ camp activities, and contact/payment details) and **Register / Payment Status**.
 New participants register once and receive a Registration ID. Returning
 participants can retrieve their registration using both their registered email
 and Registration ID, then submit payment details or view their status. Both
