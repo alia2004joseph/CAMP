@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&display=swap");
 
 :root {
+    color-scheme: light;
     --camp-display: "Outfit", "Segoe UI", Roboto, Arial, sans-serif;
     --camp-body: "DM Sans", "Segoe UI", Roboto, Arial, sans-serif;
     --camp-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -16,9 +17,13 @@
     --camp-line: #e2e8f0;
 }
 
-.stApp {
-    background: var(--camp-bg);
-    color: var(--camp-ink);
+html,
+body,
+.stApp,
+[data-testid="stAppViewContainer"] {
+    color-scheme: light;
+    background: var(--camp-bg) !important;
+    color: var(--camp-ink) !important;
     overflow-x: hidden;
     font-family: var(--camp-body);
     font-size: 16px;
@@ -661,25 +666,111 @@ div[data-testid="stImage"] img {
     outline-offset: 2px;
 }
 
+/* Form labels, inputs, selects, and popovers locked to crisp light theme */
+[data-testid="stWidgetLabel"],
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] label,
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p {
+    color: var(--camp-ink) !important;
+}
+
+[data-testid="stTextInput"],
+[data-testid="stTextArea"],
+[data-testid="stNumberInput"],
+[data-testid="stSelectbox"],
+[data-testid="stMultiSelect"] {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+[data-testid="stTextInput"] > div > div,
+[data-testid="stTextArea"] > div > div,
+[data-testid="stNumberInput"] > div > div,
+[data-baseweb="input"],
+[data-baseweb="base-input"],
+[data-baseweb="textarea"],
+[data-baseweb="select"] > div {
+    background-color: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    color: var(--camp-ink) !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
 [data-testid="stTextInput"] input,
 [data-testid="stTextArea"] textarea,
 [data-testid="stNumberInput"] input,
 [data-baseweb="select"] > div {
     min-height: 44px;
-    color: var(--camp-ink);
+    color: var(--camp-ink) !important;
     font-size: 16px !important;
+}
+
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input {
+    background-color: #ffffff !important;
+    -webkit-text-fill-color: var(--camp-ink) !important;
+    caret-color: var(--camp-navy) !important;
+}
+
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stTextArea"] textarea::placeholder {
+    color: #94a3b8 !important;
+    -webkit-text-fill-color: #94a3b8 !important;
+}
+
+[data-baseweb="select"] span,
+[data-baseweb="select"] input,
+[data-baseweb="select"] svg {
+    color: var(--camp-ink) !important;
+    fill: var(--camp-ink) !important;
+}
+
+[data-baseweb="popover"] [role="listbox"],
+[data-baseweb="popover"] [role="option"] {
+    background-color: #ffffff !important;
+    color: var(--camp-ink) !important;
+}
+
+[data-baseweb="popover"] [role="option"]:hover {
+    background-color: #f1f5f9 !important;
+}
+
+[data-testid="stNumberInput"] button {
+    background-color: #f1f5f9 !important;
+    color: var(--camp-navy) !important;
+    border-color: #cbd5e1 !important;
+}
+
+[data-testid="stForm"] {
+    background: #ffffff !important;
+    border: 1px solid var(--camp-line) !important;
+    border-radius: 16px !important;
+    padding: 1.15rem !important;
+}
+
+[data-testid="stMetric"],
+[data-testid="stMetric"] * {
+    color: var(--camp-ink);
 }
 
 [data-testid="stMetric"] {
     padding: 0.75rem 1rem;
     border: 1px solid var(--camp-line);
     border-radius: 14px;
-    background: var(--camp-surface);
+    background: var(--camp-surface) !important;
 }
 
 /* Mobile-first breakpoints for monitoring cleanly on phones */
 @media (max-width: 768px) {
     .block-container {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        max-width: 100% !important;
         padding: 3.25rem 0.9rem 2.25rem;
     }
 
