@@ -332,10 +332,11 @@ def build_registrations_pdf(
 
         pdf.set_xy(start_x, start_y + row_height)
 
-    # Tagline note at bottom of table
-    pdf.ln(3)
-    pdf.set_font("Helvetica", "I", 8)
-    pdf.set_text_color(100, 116, 139)
-    pdf.cell(0, 5, _pdf_safe(f"STEM Academy Bootcamp 2027 - {EVENT_TAGLINE}"))
+    # Tagline note at bottom of table when space remains on current page
+    if pdf.get_y() + 10 <= pdf.page_break_trigger:
+        pdf.ln(3)
+        pdf.set_font("Helvetica", "I", 8)
+        pdf.set_text_color(100, 116, 139)
+        pdf.cell(0, 5, _pdf_safe(f"STEM Academy Bootcamp 2027 - {EVENT_TAGLINE}"))
 
     return bytes(pdf.output())
