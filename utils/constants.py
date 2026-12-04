@@ -5,15 +5,7 @@ EVENT_TAGLINE = "Empowering the Next Generation Through Technology."
 CONTACT_NUMBER = "0706413483"
 PAYMENT_CODE = "6701543"
 PAYMENT_RECIPIENT = "Inter-University Mentorship Forum"
-HERO_IMAGE_URL = (
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/"
-    "Students_using_a_computer_laptop.jpg/1280px-Students_using_a_computer_laptop.jpg"
-)
-LAB_IMAGE_URL = (
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/"
-    "Nala_Secondary_School_Students_at_computer_Lab.jpg/"
-    "1280px-Nala_Secondary_School_Students_at_computer_Lab.jpg"
-)
+REGISTRATION_FEE_UGX = 150_000
 
 CAMP_VENUES = {
     "kitovu": {

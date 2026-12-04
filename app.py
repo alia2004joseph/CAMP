@@ -2,6 +2,7 @@
 
 import hmac
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -10,13 +11,10 @@ from streamlit.errors import StreamlitSecretNotFoundError
 from utils.constants import (
     CAMP_VENUES,
     CONTACT_NUMBER,
-    EVENT_NAME,
     EVENT_TAGLINE,
-    HERO_IMAGE_URL,
-    LAB_IMAGE_URL,
     PAYMENT_CODE,
     PAYMENT_RECIPIENT,
-    PROGRAMME,
+    REGISTRATION_FEE_UGX,
     VOLUNTEER_ROLES,
 )
 from utils.google_sheets import (
@@ -24,12 +22,24 @@ from utils.google_sheets import (
     add_registration,
     get_all_registrations,
     is_duplicate_email,
+    get_registration_for_payment,
     update_payment,
     update_payment_status,
 )
 from utils.validation import (
     validate_payment,
     validate_registration,
+)
+from components.ui import (
+    camp_experience,
+    footer,
+    hero,
+    load_styles,
+    programme_cards,
+    registration_pathways,
+    section_heading,
+    topbar,
+    venue_cards,
 )
 
 st.set_page_config(
@@ -39,89 +49,10 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-st.markdown(
-    """
-    <style>
-    :root {
-        --navy: #081426;
-        --navy-light: #10233b;
-        --orange: #ff8a36;
-        --paper: #f7f8fb;
-        --muted: #aebbd0;
-    }
-    .stApp { background: linear-gradient(180deg, #0b1a2e 0%, #07111f 100%); }
-    [data-testid="stHeader"] { background: transparent; }
-    h1, h2, h3, h4, p, li, label { color: #f8fafc; }
-    .block-container { max-width: 1180px; padding-top: 1.4rem; }
-    .hero {
-        padding: clamp(2rem, 7vw, 5.5rem) clamp(1.2rem, 5vw, 4rem);
-        border: 1px solid rgba(255,255,255,.13);
-        border-radius: 28px;
-        background:
-          radial-gradient(ellipse at 82% 18%, rgba(255,138,54,.27), transparent 34%),
-          linear-gradient(125deg, #132945 0%, #0b182a 62%, #111d32 100%);
-        margin: 1.5rem 0 2.2rem;
-    }
-    .eyebrow { color: #ffad70; text-transform: uppercase; letter-spacing: .16em; font-weight: 800; }
-    .hero h1 { font-size: clamp(2.4rem, 6vw, 4.9rem); line-height: 1.02; margin: .55rem 0 1rem; }
-    .hero p { color: #d7e0ed; font-size: 1.15rem; max-width: 720px; }
-    .accent { color: #ff9a4f; }
-    .section-card {
-        height: 100%; padding: 1.25rem 1.35rem; border-radius: 18px;
-        background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.11);
-    }
-    .section-card p { color: #c8d3e2; }
-    .venue-card {
-        padding: 1.2rem; border-radius: 16px; height: 100%;
-        border: 1px solid rgba(255,138,54,.36);
-        background: linear-gradient(145deg, rgba(255,138,54,.12), rgba(255,255,255,.035));
-    }
-    .image-figure { margin: 1.5rem 0; }
-    .image-figure img {
-        display: block; width: 100%; max-height: 440px; object-fit: cover;
-        border-radius: 20px; border: 1px solid rgba(255,255,255,.13);
-    }
-    .image-figure figcaption { color: #aebbd0; font-size: .85rem; margin-top: .5rem; }
-    .notice {
-        padding: 1rem 1.2rem; border-radius: 14px; color: #ffe4c7;
-        background: rgba(255,138,54,.10); border: 1px solid rgba(255,138,54,.27);
-    }
-    .stButton > button, [data-testid="stFormSubmitButton"] > button,
-    [data-testid="stDownloadButton"] > button {
-        border: 0; border-radius: 12px; font-weight: 800;
-        color: #17120e; background: linear-gradient(90deg, #ff9f56, #ff7b32);
-    }
-    .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {
-        color: #17120e; border: 0; box-shadow: 0 5px 18px rgba(255,138,54,.22);
-    }
-    div[data-testid="stTextInput"] input, div[data-testid="stTextArea"] textarea,
-    div[data-testid="stNumberInput"] input, div[data-baseweb="select"] > div {
-        color: #111827; background: #f8fafc;
-    }
-    div[data-baseweb="select"] span, div[data-baseweb="select"] input { color: #111827; }
-    [data-testid="stMetric"] {
-        background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10);
-        border-radius: 14px; padding: 1rem;
-    }
-    [data-testid="stMetricLabel"], [data-testid="stMetricValue"] { color: #f8fafc; }
-    hr { border-color: rgba(255,255,255,.14); }
-    @media (max-width: 640px) {
-        .block-container { padding: .8rem 1rem; }
-        .hero { border-radius: 20px; }
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+ASSET_DIRECTORY = Path(__file__).parent / "assets" / "images"
+load_styles()
 
-PUBLIC_PAGES = [
-    "Home",
-    "About",
-    "Programme",
-    "Camp Experience",
-    "Register",
-    "Contact",
-]
+PUBLIC_PAGES = ["Home", "Programme", "Camp Activities", "Register", "Payment / Status", "Contact"]
 
 
 def _admin_route() -> bool:
@@ -134,210 +65,81 @@ def _navigate(page: str) -> None:
     st.session_state["public_navigation"] = page
 
 
-def _return_home() -> None:
-    st.session_state.pop("registration_id", None)
-    st.session_state.pop("registration_venue", None)
-    _navigate("Home")
-
-
-def _card(title: str, description: str, icon: str = "✦") -> None:
-    st.markdown(
-        f'<div class="section-card"><h3>{icon} {title}</h3><p>{description}</p></div>',
-        unsafe_allow_html=True,
-    )
-
-
-def _venue_cards() -> None:
-    first, second = st.columns(2)
-    for column, venue in zip((first, second), CAMP_VENUES.values()):
-        with column:
-            st.markdown(
-                f"""
-                <div class="venue-card">
-                  <p class="eyebrow">Five-day camp</p>
-                  <h3>{venue["name"]}</h3>
-                  <p>🗓️ {venue["dates"]}</p>
-                  <p>📍 {venue["location"]}</p>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-
-def _hero() -> None:
-    copy, image = st.columns([1.25, 0.75])
-    with copy:
-        st.markdown(
-            f"""
-            <section class="hero">
-              <div class="eyebrow">Discover · Create · Connect · Innovate</div>
-              <h1>STEM ACADEMY<br><span class="accent">BOOTCAMP 2027</span></h1>
-              <p><strong>{EVENT_TAGLINE}</strong></p>
-              <p>A holiday technology and innovation experience where students explore new tools,
-              build projects, collaborate, and discover their potential.</p>
-            </section>
-            """,
-            unsafe_allow_html=True,
-        )
-    with image:
-        st.markdown(
-            f"""
-            <figure class="image-figure">
-              <img src="{HERO_IMAGE_URL}" alt="Students using a computer in a classroom in Ghana"
-                   loading="lazy">
-              <figcaption>Illustrative photo: students using a computer in Ghana · CC0</figcaption>
-            </figure>
-            """,
-            unsafe_allow_html=True,
-        )
+def _clear_payment_record() -> None:
+    st.session_state.pop("payment_resume_record", None)
 
 
 def home_page() -> None:
-    _hero()
-    left, right = st.columns([1.2, 1])
-    with left:
-        st.subheader("A place to explore what you can create")
-        st.write(
-            "Learn practical technology skills, experiment with ideas, work with a team, "
-            "and share what you build. The bootcamp brings hands-on learning and camp "
-            "community together."
-        )
-        st.button(
-            "Register for the bootcamp →",
-            key="home_register",
-            on_click=_navigate,
-            args=("Register",),
-        )
-    with right:
-        st.markdown(
-            '<div class="section-card"><p class="eyebrow">The experience</p>'
-            "<h3>Learn by doing.</h3><p>Explore AI, robotics, coding, digital creativity "
-            "and project development in a collaborative setting.</p>"
-            "<p><strong>All students attend the full STEM programme.</strong></p></div>",
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("## Choose your camp location")
-    _venue_cards()
-    st.markdown("## Why join?")
-    cols = st.columns(3)
-    for col, info in zip(
-        cols,
-        [
-            ("Build practical skills", "Try technology through guided activities and projects.", "🧠"),
-            ("Make and share", "Bring ideas to life and present your work with your team.", "🛠️"),
-            ("Find your people", "Meet students, collaborate, and make new connections.", "🤝"),
-        ],
-    ):
-        with col:
-            _card(*info)
-    st.markdown(
-        f'<p class="notice">Questions? Call or WhatsApp <strong>{CONTACT_NUMBER}</strong>.</p>',
-        unsafe_allow_html=True,
+    hero(str(ASSET_DIRECTORY / "bootcamp-event-poster.webp"), _navigate)
+    section_heading(
+        "Two January venues",
+        "Choose your camp",
+        "Both venues offer the same five-day STEM Bootcamp experience.",
     )
-
-
-def about_page() -> None:
-    st.title("About the Bootcamp")
-    st.markdown(
-        f'<p class="eyebrow">{EVENT_NAME}</p>'
-        "<h2>Technology skills for a changing world</h2>",
-        unsafe_allow_html=True,
+    venue_cards()
+    section_heading(
+        "Explore and create",
+        "What you’ll learn",
+        "Build practical skills through guided learning, experimentation, and projects.",
     )
-    st.write(
-        "Computers and artificial intelligence are becoming part of work across many "
-        "fields. The STEM Bootcamp gives students a chance to explore practical technology "
-        "skills, experiment with innovation, and practise abilities that may receive less "
-        "attention in a regular classroom."
+    programme_cards()
+    section_heading(
+        "More than a bootcamp",
+        "The camp experience",
+        "Learn, play, and make connections beyond the classroom.",
     )
-    st.write(
-        "Participants will learn, practise, build projects, collaborate in groups, and "
-        "connect with people from different disciplines. It is more than lectures and "
-        "assignments: it is a chance to discover, create, connect, and innovate."
+    camp_experience()
+    section_heading(
+        "Your next step",
+        "Registration made easy",
+        "Register once, then return later to submit payment details or check your status.",
     )
-    st.info("The bootcamp offers learning and project experience; it does not guarantee employment or professional qualifications.")
-    _venue_cards()
+    registration_pathways(_navigate)
 
 
 def programme_page() -> None:
-    st.title("The Programme")
-    st.write("Every registered student attends the full STEM programme. There is no session selection during registration.")
-    for start in range(0, len(PROGRAMME), 2):
-        cols = st.columns(2)
-        for col, item in zip(cols, PROGRAMME[start : start + 2]):
-            with col:
-                _card(item["title"], item["description"], item["icon"])
+    section_heading(
+        "Learn by doing",
+        "Programme",
+        "Explore technology, creativity, and teamwork through practical sessions.",
+    )
+    programme_cards()
 
 
-def experience_page() -> None:
-    st.title("More than technology")
-    st.write(
-        "Camp is a chance to learn together and enjoy time together. The final activity "
-        "schedule will be shared by organizers."
+def camp_activities_page() -> None:
+    section_heading(
+        "Connect and participate",
+        "Camp activities",
+        "The camp experience includes group activities, shared projects, and time to connect.",
     )
-    cols = st.columns(3)
-    for col, info in zip(
-        cols,
-        [
-            ("Team challenges", "Work together, test ideas, and solve problems.", "🧩"),
-            ("Campfire & talent", "Share a talent, enjoy a campfire, and celebrate creativity.", "🔥"),
-            ("New connections", "Meet students from other schools and make new friends.", "🌍"),
-            ("Games & recreation", "Make time for movement, play, and relaxation.", "⚽"),
-            ("Project collaboration", "Exchange ideas and learn from other teams.", "💡"),
-            ("Student exchange", "Build connections that continue beyond camp.", "🤝"),
-        ],
-    ):
-        with col:
-            _card(*info)
-    st.markdown(
-        f"""
-        <figure class="image-figure">
-          <img src="{LAB_IMAGE_URL}" alt="Students working in a school computer lab in Tanzania"
-               loading="lazy">
-          <figcaption>Illustrative photo: students at a computer lab in Tanzania · CC0</figcaption>
-        </figure>
-        """,
-        unsafe_allow_html=True,
-    )
+    camp_experience()
 
 
 def contact_page() -> None:
-    st.title("Contact STEM Academy")
+    section_heading(
+        "We’re here to help",
+        "Contact STEM Academy",
+        "For questions about registration, venues, or payment, call or WhatsApp the organizers.",
+    )
     st.markdown(
-        f'<div class="section-card"><p class="eyebrow">Empowering the Next Generation Through Technology</p>'
-        f"<h2>We’re happy to help.</h2><p>Registration and inquiries: "
-        f"<strong>{CONTACT_NUMBER}</strong></p></div>",
+        f'<div class="stem-notice"><strong>Phone / WhatsApp:</strong> +256 {CONTACT_NUMBER[1:4]} '
+        f'{CONTACT_NUMBER[4:7]} {CONTACT_NUMBER[7:]}<br>'
+        f'<strong>Payment code:</strong> {PAYMENT_CODE}<br>'
+        f'<strong>Recipient:</strong> {PAYMENT_RECIPIENT}</div>',
         unsafe_allow_html=True,
     )
-    st.write("Call or WhatsApp the registration and inquiries number for event questions.")
 
 
 def _selected_venue(venue_key: str) -> dict:
     return CAMP_VENUES[venue_key]
 
 
-def _configured_fee(venue_key: str) -> float | None:
-    try:
-        fee = st.secrets.get("fees", {}).get(venue_key)
-        return float(fee) if fee not in (None, "") else None
-    except StreamlitSecretNotFoundError:
-        return None
-    except (TypeError, ValueError):
-        st.error(f"The configured fee for {CAMP_VENUES[venue_key]['name']} must be a number.")
-        return None
-
-
-def _show_payment_instructions(venue_key: str) -> None:
-    fee = _configured_fee(venue_key)
-    if fee is None:
-        st.info("The registration fee for this venue has not yet been confirmed by the organizers.")
-    else:
-        st.info(f"Configured fee for this venue: UGX {fee:,.0f}")
+def _show_payment_instructions() -> None:
+    st.info(f"Registration fee: UGX {REGISTRATION_FEE_UGX:,.0f}")
     st.markdown(
-        f'<div class="notice"><strong>Payment code:</strong> {PAYMENT_CODE}<br>'
+        f'<div class="stem-notice"><strong>Payment code:</strong> {PAYMENT_CODE}<br>'
         f'<strong>Recipient:</strong> {PAYMENT_RECIPIENT}<br>'
-        "The official payment method and remaining instructions are to be confirmed by the organizers. "
-        "Registration is not payment confirmation.</div>",
+        "Follow the organizers’ official payment instructions. Registration alone does not confirm payment.</div>",
         unsafe_allow_html=True,
     )
 
@@ -345,7 +147,7 @@ def _show_payment_instructions(venue_key: str) -> None:
 def _payment_submission(registration_id: str) -> None:
     st.markdown("### Submit payment details")
     st.caption("Only submit these details after making a payment. A transaction reference never confirms payment automatically.")
-    with st.form("payment_details_form", clear_on_submit=True):
+    with st.form("payment_details_form"):
         reference = st.text_input("Payment transaction/reference ID")
         amount = st.number_input("Amount paid (UGX)", min_value=0, step=1000)
         method = st.text_input("Payment method (if applicable)")
@@ -357,30 +159,44 @@ def _payment_submission(registration_id: str) -> None:
             for error in errors:
                 st.error(error)
             return
+        if amount != REGISTRATION_FEE_UGX:
+            st.error(f"Enter the full registration fee of UGX {REGISTRATION_FEE_UGX:,.0f}.")
+            return
         try:
             update_payment(registration_id, payment_data)
         except GoogleSheetsError as exc:
             st.error(f"Could not save your payment details: {exc}")
             return
-        st.success("Payment details received and marked Pending Verification.")
+        st.session_state["payment_resume_record"] = {
+            **st.session_state["payment_resume_record"],
+            "Payment Amount": str(int(amount)),
+            "Payment Reference": reference.strip(),
+            "Payment Status": "Pending Verification",
+        }
+        st.rerun()
 
 
 def register_page() -> None:
-    st.title("Register for STEM Bootcamp 2027")
-    st.write("Complete the form to reserve a place at one camp venue.")
+    section_heading(
+        "New participant",
+        "Register for STEM Bootcamp 2027",
+        f"Choose one venue and complete the form. Registration fee: UGX {REGISTRATION_FEE_UGX:,.0f}.",
+    )
 
     existing_registration_id = st.session_state.get("registration_id")
     if existing_registration_id:
         venue_key = st.session_state["registration_venue"]
         venue = _selected_venue(venue_key)
         st.success(f"Registration received. Your registration ID is **{existing_registration_id}**.")
+        st.warning("Save or screenshot your Registration ID. You will need it with your registered email to return later.")
         st.write(f"**Venue:** {venue['name']}  ·  **Dates:** {venue['dates']}")
-        _show_payment_instructions(venue_key)
-        _payment_submission(existing_registration_id)
+        _show_payment_instructions()
+        st.info("Your registration is saved. Payment is not required to complete registration.")
         st.button(
-            "Return to Home",
-            key="confirmation_home",
-            on_click=_return_home,
+            "Continue to Payment / Status",
+            key="registration_payment_status",
+            on_click=_navigate,
+            args=("Payment / Status",),
         )
         return
 
@@ -391,12 +207,11 @@ def register_page() -> None:
         key="registration_venue_select",
     )
     venue = _selected_venue(venue_key)
-    st.markdown(f'<p class="notice">🗓️ {venue["dates"]} · 📍 {venue["location"]}</p>', unsafe_allow_html=True)
-    fee = _configured_fee(venue_key)
-    if fee is None:
-        st.caption("Venue fee: to be confirmed by organizers.")
-    else:
-        st.caption(f"Venue fee: UGX {fee:,.0f}")
+    st.markdown(
+        f'<p class="stem-notice">🗓️ {venue["dates"]} · 📍 {venue["location"]}</p>',
+        unsafe_allow_html=True,
+    )
+    st.caption(f"Registration fee: UGX {REGISTRATION_FEE_UGX:,.0f}")
 
     st.subheader("Student information")
     full_name = st.text_input("Full name", key="registration_full_name")
@@ -475,7 +290,10 @@ def register_page() -> None:
 
     try:
         if is_duplicate_email(email):
-            st.warning("A registration already exists for this email address. Contact the organizers if you need help.")
+            st.warning(
+                "A registration already exists for this email. Open Payment / Status and "
+                "enter your registered email and Registration ID."
+            )
             return
         registration_id = add_registration(data)
     except GoogleSheetsError as exc:
@@ -484,8 +302,109 @@ def register_page() -> None:
 
     st.session_state["registration_id"] = registration_id
     st.session_state["registration_venue"] = venue_key
+    st.session_state["payment_resume_record"] = {
+        "Registration ID": registration_id,
+        "Email": data["Email"],
+        "Camp Venue": data["Camp Venue"],
+        "Camp Dates": data["Camp Dates"],
+        "Payment Amount": "",
+        "Payment Reference": "",
+        "Payment Status": "Pending Verification",
+    }
     st.rerun()
 
+
+def payment_status_page() -> None:
+    section_heading(
+        "Returning participant",
+        "Payment / Status",
+        "Use the same email address you registered with and your Registration ID to retrieve your record.",
+    )
+    payment_record = st.session_state.get("payment_resume_record")
+    if not payment_record:
+        with st.form("resume_payment_lookup"):
+            resume_email = st.text_input("Registered email", key="resume_email")
+            resume_id = st.text_input("Registration ID", key="resume_registration_id")
+            resume_submitted = st.form_submit_button("Find my registration")
+        if not resume_submitted:
+            return
+        if not resume_email.strip() or not resume_id.strip():
+            st.error("Enter both your registered email and Registration ID.")
+            return
+        try:
+            payment_record = get_registration_for_payment(resume_email, resume_id)
+        except GoogleSheetsError as exc:
+            st.error(f"Could not look up your registration: {exc}")
+            return
+        if payment_record is None:
+            st.error("We could not find a registration matching both details. Check them and try again.")
+            return
+        st.session_state["payment_resume_record"] = payment_record
+        st.rerun()
+
+    venue_key = next(
+        (
+            key
+            for key, venue in CAMP_VENUES.items()
+            if venue["name"] == payment_record.get("Camp Venue")
+        ),
+        None,
+    )
+    if venue_key is None:
+        st.error("The registration has an unrecognized venue. Please contact the organizers.")
+        st.button(
+            "Look up another registration",
+            key="clear_invalid_payment_record",
+            on_click=_clear_payment_record,
+        )
+        return
+
+    refresh_column, another_column = st.columns(2)
+    with refresh_column:
+        refresh_status = st.button("Refresh payment status", key="refresh_payment_status")
+    with another_column:
+        st.button(
+            "Look up another registration",
+            key="clear_payment_record",
+            on_click=_clear_payment_record,
+        )
+    if refresh_status:
+        try:
+            refreshed_record = get_registration_for_payment(
+                payment_record.get("Email", ""),
+                payment_record["Registration ID"],
+            )
+        except GoogleSheetsError as exc:
+            st.error(f"Could not refresh your registration status: {exc}")
+            return
+        if refreshed_record is None:
+            st.error("This registration could not be found in the spreadsheet. Contact the organizers.")
+            return
+        st.session_state["payment_resume_record"] = refreshed_record
+        st.rerun()
+
+    venue = _selected_venue(venue_key)
+    st.success(f"Registration found: **{payment_record['Registration ID']}**")
+    st.write(f"**Venue:** {venue['name']} · **Dates:** {venue['dates']}")
+
+    payment_reference = payment_record.get("Payment Reference", "").strip()
+    if payment_reference:
+        payment_status = payment_record.get("Payment Status") or "Pending Verification"
+        st.info(f"Payment reference: **{payment_reference}** · Status: **{payment_status}**")
+        try:
+            amount_paid = float(payment_record.get("Payment Amount") or "")
+        except (TypeError, ValueError):
+            st.error("The saved payment amount is invalid. Please contact the organizers.")
+        else:
+            st.write(f"**Amount submitted:** UGX {amount_paid:,.0f}")
+        if payment_status == "Rejected":
+            st.warning("Contact the organizers for help with a rejected payment.")
+        elif payment_status == "Pending Verification":
+            st.caption("Your payment details were submitted and are waiting for manual verification.")
+    else:
+        st.info("No payment details have been submitted for this registration yet.")
+        _show_payment_instructions()
+        _payment_submission(payment_record["Registration ID"])
 
 def _login_admin() -> bool:
     try:
@@ -630,8 +549,9 @@ def main() -> None:
         _admin_page()
         return
 
-    if "page" not in st.session_state:
-        st.session_state["page"] = "Home"
+    if st.session_state.get("public_navigation") not in PUBLIC_PAGES:
+        st.session_state["public_navigation"] = "Home"
+    topbar()
     selected = st.radio(
         "Main navigation",
         PUBLIC_PAGES,
@@ -642,16 +562,17 @@ def main() -> None:
     )
     if selected == "Home":
         home_page()
-    elif selected == "About":
-        about_page()
     elif selected == "Programme":
         programme_page()
-    elif selected == "Camp Experience":
-        experience_page()
+    elif selected == "Camp Activities":
+        camp_activities_page()
     elif selected == "Register":
         register_page()
+    elif selected == "Payment / Status":
+        payment_status_page()
     elif selected == "Contact":
         contact_page()
+    footer()
     st.markdown("---")
     st.caption(f"© {datetime.now().year} STEM Academy · {EVENT_TAGLINE}")
 

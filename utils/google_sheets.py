@@ -142,6 +142,48 @@ def is_duplicate_email(email: str) -> bool:
     )
 
 
+def get_registration_for_payment(email: str, registration_id: str) -> dict[str, str] | None:
+    """Return payment-resume details only when both email and ID match."""
+    candidate_email = _normalize_email(email)
+    candidate_id = registration_id.strip().upper()
+    if not candidate_email or not candidate_id:
+        return None
+
+    worksheet = _worksheet()
+    try:
+        values = _call_with_retry(worksheet.get_all_values)
+    except Exception as exc:
+        raise GoogleSheetsError("Could not look up the registration for payment.") from exc
+
+    email_index = SHEET_HEADERS.index("Email")
+    id_index = SHEET_HEADERS.index("Registration ID")
+    matches = [
+        row
+        for row in values[1:]
+        if len(row) > max(email_index, id_index)
+        and _normalize_email(row[email_index]) == candidate_email
+        and row[id_index].strip().upper() == candidate_id
+    ]
+    if not matches:
+        return None
+    if len(matches) != 1:
+        raise GoogleSheetsError("The registration details matched more than one record.")
+
+    row = (matches[0] + [""] * len(SHEET_HEADERS))[: len(SHEET_HEADERS)]
+    return {
+        key: row[SHEET_HEADERS.index(key)]
+        for key in (
+            "Registration ID",
+            "Email",
+            "Camp Venue",
+            "Camp Dates",
+            "Payment Amount",
+            "Payment Reference",
+            "Payment Status",
+        )
+    }
+
+
 def add_registration(data: dict[str, str]) -> str:
     worksheet = _worksheet()
     registration_id = f"STEM27-{uuid.uuid4().hex[:10].upper()}"

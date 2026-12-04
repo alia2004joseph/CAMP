@@ -1,8 +1,15 @@
 # STEM Academy – STEM Bootcamp 2027
 
-A Streamlit registration portal for the two January 2027 STEM Bootcamp venues.
+A streamlined Streamlit registration portal for the two January 2027 STEM Bootcamp venues.
 The project uses the reusable Streamlit, validation, and Google Sheets patterns
 from CODE-BUDDY, but has its own code, schema, credentials, and spreadsheet setting.
+
+The public site follows the supplied STEM Academy reference with Home,
+Programme, Camp Activities, Register, Payment / Status, and Contact pages.
+New participants register once and receive a Registration ID. Returning
+participants can retrieve their registration using both their registered email
+and Registration ID, then submit payment details or view their status. Both
+venues have the same UGX 150,000 registration fee.
 
 ## Run locally
 
@@ -26,26 +33,23 @@ from CODE-BUDDY, but has its own code, schema, credentials, and spreadsheet sett
 5. Open the protected admin route with `?admin=1` appended to the app URL.
    The route also requires the configured admin password.
 
-## Configuration still required
+## Organizer configuration
 
-- Confirmed venue-specific fees: add `[fees]` with `kitovu` and `nagalama`
-  amounts to secrets. Until then, the portal displays that fees are unconfirmed.
-- Official payment instructions/method and transport arrangements.
-- Approved STEM Academy logo and licensed photos. The current design does not
-  claim that generic stock photos depict past STEM Academy events.
+- The official payment method and any additional payment instructions.
+- Transport arrangements.
+- Approved STEM Academy logo, if it should replace the logo/artwork in the
+  supplied promotional images.
 
-The payment code and recipient are shown as supplied. A registration is not
-payment confirmation; references remain **Pending Verification** until an
-authorized administrator checks them and records a decision.
+The payment code and recipient are shown as supplied. Payment references remain
+**Pending Verification** until an authorized administrator checks them and
+records a decision. A payment reference is never confirmed automatically.
 
-## Illustrative imagery
+## Event images
 
-The site uses two African classroom/computer-lab images from Wikimedia Commons.
-They are CC0 and are explicitly labeled as illustrative, not as photos from
-past STEM Academy events:
-
-- [Students using a computer laptop (Ghana)](https://commons.wikimedia.org/wiki/File:Students_using_a_computer_laptop.jpg)
-- [Nala Secondary School students at computer lab (Tanzania)](https://commons.wikimedia.org/wiki/File:Nala_Secondary_School_Students_at_computer_Lab.jpg)
+The Home hero uses the supplied STEM Bootcamp event poster from
+`assets/images/`. The public pages use responsive text and cards for the
+programme and camp activities; they do not imply that promotional artwork
+shows photographs from a previous camp.
 
 ## Data separation
 
