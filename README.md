@@ -24,7 +24,7 @@ UGX 150,000 registration fee.
 
 2. Copy `.streamlit\secrets.toml.example` to `.streamlit\secrets.toml`.
 3. Configure a **separate CAMP Google spreadsheet** and service account with
-   access to that spreadsheet. Add a strong `admin_password`.
+   access to that spreadsheet. Add one or more strong passwords under `admin_passwords`.
 4. Start the portal:
 
    ```powershell

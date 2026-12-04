@@ -449,18 +449,40 @@ def register_and_status_page() -> None:
         _payment_status_section()
 
 
-def _login_admin() -> bool:
+def _configured_admin_passwords() -> list[str]:
+    passwords: list[str] = []
     try:
-        configured_password = str(st.secrets.get("admin_password", ""))
+        multi = st.secrets.get("admin_passwords")
+        single = st.secrets.get("admin_password")
     except StreamlitSecretNotFoundError:
-        configured_password = ""
-    if not configured_password:
+        return []
+
+    if isinstance(multi, str):
+        if multi:
+            passwords.append(multi)
+    elif multi is not None:
+        for item in multi:
+            text = str(item)
+            if text:
+                passwords.append(text)
+
+    if single:
+        text = str(single)
+        if text and text not in passwords:
+            passwords.append(text)
+
+    return passwords
+
+
+def _login_admin() -> bool:
+    valid_passwords = _configured_admin_passwords()
+    if not valid_passwords:
         st.button(
             "← Back to Showcase",
             key="admin_login_back",
             on_click=_exit_admin,
         )
-        st.error("Admin access is not configured. Set admin_password in Streamlit secrets.")
+        st.error("Admin access is not configured. Set admin_passwords in Streamlit secrets.")
         return False
     if not st.session_state.get("admin_authenticated", False):
         st.button(
@@ -473,7 +495,7 @@ def _login_admin() -> bool:
             password = st.text_input("Admin password", type="password")
             login = st.form_submit_button("Sign in", use_container_width=True)
         if login:
-            if hmac.compare_digest(password, configured_password):
+            if any(hmac.compare_digest(password, candidate) for candidate in valid_passwords):
                 st.session_state["admin_authenticated"] = True
                 st.rerun()
             st.error("Incorrect password.")
