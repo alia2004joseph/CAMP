@@ -19,6 +19,7 @@ from utils.constants import (
     SECONDARY_CONTACT_NUMBER,
     WHY_ATTEND,
 )
+from utils.reports import format_eat_timestamp
 
 CSS_PATH = Path(__file__).resolve().parents[1] / "styles" / "styles.css"
 
@@ -307,3 +308,133 @@ def footer(open_admin: Callable[[], None] | None = None, copyright_text: str = "
                     on_click=open_admin,
                     use_container_width=True,
                 )
+
+
+def _payment_status_class(status: str) -> str:
+    normalized = status.strip().casefold()
+    if normalized == "confirmed":
+        return "status-confirmed"
+    if normalized == "pending verification":
+        return "status-pending"
+    if normalized == "rejected":
+        return "status-rejected"
+    return "status-unpaid"
+
+
+def registrations_table(df, empty_message: str = "No registration records to display.") -> None:
+    """Render a scannable, mobile-scrollable registration table with EAT timestamps and status tags."""
+    if df is None or df.empty:
+        _render_html(f'<div class="stem-table-empty">{escape(empty_message)}</div>')
+        return
+
+    rows_html: list[str] = []
+    for _, row in df.iterrows():
+        registered_eat = format_eat_timestamp(row.get("Timestamp", ""))
+        reg_id = str(row.get("Registration ID", "")).strip() or "—"
+        full_name = str(row.get("Full Name", "")).strip() or "—"
+        email = str(row.get("Email", "")).strip() or "—"
+        school = str(row.get("School", "")).strip() or "—"
+        student_class = str(row.get("Class", "")).strip()
+        venue = str(row.get("Camp Venue", "")).strip() or "—"
+        dates = str(row.get("Camp Dates", "")).strip()
+
+        logistics_parts: list[str] = []
+        if str(row.get("Transport from Makerere", "")).strip() == "Yes":
+            logistics_parts.append("Makerere bus")
+        if str(row.get("Project Showcase", "")).strip() == "Yes":
+            project_name = str(row.get("Project Name", "")).strip()
+            team_size = str(row.get("Project Team Size", "")).strip()
+            project_label = f"Project: {project_name}" if project_name else "Project showcase"
+            if team_size:
+                project_label = f"{project_label} ({team_size})"
+            logistics_parts.append(project_label)
+        if str(row.get("Volunteer Interest", "")).strip() == "Yes":
+            roles = str(row.get("Volunteer Roles", "")).strip()
+            logistics_parts.append(f"Volunteer: {roles}" if roles else "Volunteer")
+        logistics_main = logistics_parts[0] if logistics_parts else "Standard attendee"
+        logistics_sub = " · ".join(logistics_parts[1:]) if len(logistics_parts) > 1 else ""
+
+        payment_status = str(row.get("Payment Status", "")).strip() or "Not Paid"
+        status_cls = _payment_status_class(payment_status)
+        amount_raw = str(row.get("Payment Amount", "")).strip()
+        method = str(row.get("Payment Method", "")).strip()
+        ref = str(row.get("Payment Reference", "")).strip()
+        payment_sub = ""
+        if amount_raw:
+            try:
+                amount_fmt = f"UGX {int(float(amount_raw)):,}"
+            except ValueError:
+                amount_fmt = f"UGX {amount_raw}"
+            payment_sub = f"{amount_fmt} · {method}" if method else amount_fmt
+
+        rows_html.append(
+            "<tr>"
+            f'<td><span class="stem-cell-main">{escape(registered_eat)}</span>'
+            f'<span class="stem-cell-mono">{escape(reg_id)}</span></td>'
+            f'<td><span class="stem-cell-main">{escape(full_name)}</span>'
+            f'<span class="stem-cell-sub">{escape(email)}</span></td>'
+            f'<td><span class="stem-cell-main">{escape(school)}</span>'
+            + (f'<span class="stem-cell-sub">{escape(student_class)}</span>' if student_class else "")
+            + "</td>"
+            f'<td><span class="stem-cell-main">{escape(venue)}</span>'
+            + (f'<span class="stem-cell-sub">{escape(dates)}</span>' if dates else "")
+            + "</td>"
+            f'<td><span class="stem-cell-main">{escape(logistics_main)}</span>'
+            + (f'<span class="stem-cell-sub">{escape(logistics_sub)}</span>' if logistics_sub else "")
+            + "</td>"
+            f'<td><span class="stem-status-tag {status_cls}">{escape(payment_status)}</span>'
+            + (f'<span class="stem-cell-sub">{escape(payment_sub)}</span>' if payment_sub else "")
+            + (f'<span class="stem-cell-mono">Ref: {escape(ref)}</span>' if ref else "")
+            + "</td>"
+            "</tr>"
+        )
+
+    _render_html(
+        f"""
+        <div class="stem-table-wrap">
+          <table class="stem-admin-table">
+            <thead>
+              <tr>
+                <th>Registered (EAT)</th>
+                <th>Student</th>
+                <th>School &amp; Class</th>
+                <th>Camp Venue</th>
+                <th>Logistics</th>
+                <th>Payment</th>
+              </tr>
+            </thead>
+            <tbody>
+              {''.join(rows_html)}
+            </tbody>
+          </table>
+        </div>
+        """
+    )
+
+
+def venue_report_header(
+    venue_name: str,
+    location: str,
+    dates: str,
+    total_count: int,
+    confirmed_count: int,
+    pending_count: int,
+) -> None:
+    _render_html(
+        f"""
+        <div class="stem-venue-report-head">
+          <div>
+            <div class="stem-kicker">{escape(location)} · {escape(dates)}</div>
+            <h3>{escape(venue_name)}</h3>
+          </div>
+          <div class="stem-venue-report-stats">
+            <span>Total: <strong>{total_count}</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Confirmed: <strong>{confirmed_count}</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Pending: <strong>{pending_count}</strong></span>
+          </div>
+        </div>
+        """
+    )
+

@@ -16,8 +16,10 @@ from components.ui import (
     load_styles,
     programme_showcase,
     registration_pathways,
+    registrations_table,
     section_heading,
     topbar,
+    venue_report_header,
     why_attend_and_venues,
 )
 from utils.constants import (
@@ -43,6 +45,12 @@ from utils.validation import (
     is_valid_email,
     validate_payment,
     validate_registration,
+)
+from utils.reports import (
+    PdfGenerationError,
+    build_registrations_pdf,
+    format_eat_timestamp,
+    is_pdf_available,
 )
 
 st.set_page_config(
@@ -466,7 +474,7 @@ def _login_admin() -> bool:
     return True
 
 
-def _filtered_registrations(df: pd.DataFrame) -> pd.DataFrame:
+def _filtered_registrations(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
     search = st.text_input("Search name, email, or registration ID").strip().casefold()
     venues = ["All venues"] + sorted(df.get("Camp Venue", pd.Series(dtype=str)).dropna().unique().tolist())
     statuses = ["All payment statuses"] + sorted(df.get("Payment Status", pd.Series(dtype=str)).dropna().unique().tolist())
@@ -483,14 +491,67 @@ def _filtered_registrations(df: pd.DataFrame) -> pd.DataFrame:
         result = result[result["Camp Venue"] == venue_filter]
     if status_filter != "All payment statuses":
         result = result[result["Payment Status"] == status_filter]
-    return result
+    summary_parts = [f"Venue: {venue_filter}", f"Status: {status_filter}"]
+    if search:
+        summary_parts.append(f"Search: '{search}'")
+    return result, " | ".join(summary_parts)
+
+
+def _render_record_inspector(df: pd.DataFrame) -> None:
+    if df.empty:
+        return
+    with st.expander("Inspect full student details", expanded=False):
+        options = df["Registration ID"].astype(str).tolist()
+        labels = {
+            str(row["Registration ID"]): (
+                f"{row.get('Full Name', '')} · {row.get('Registration ID', '')} "
+                f"({row.get('Payment Status', 'Not Paid') or 'Not Paid'})"
+            )
+            for _, row in df.iterrows()
+        }
+        selected_id = st.selectbox(
+            "Select a registration to inspect all details",
+            options,
+            format_func=lambda rid: labels.get(rid, rid),
+            key="inspect_registration_id",
+        )
+        matched = df[df["Registration ID"].astype(str) == selected_id]
+        if matched.empty:
+            return
+        record = matched.iloc[0]
+        left_col, right_col = st.columns(2)
+        with left_col:
+            st.markdown(f"**Registered (EAT):** {format_eat_timestamp(record.get('Timestamp', ''))}")
+            st.markdown(f"**Student:** {record.get('Full Name', '—')}")
+            st.markdown(f"**Email:** {record.get('Email', '—')}")
+            st.markdown(f"**School / Class:** {record.get('School', '—')} ({record.get('Class', '—')})")
+            st.markdown(f"**Venue:** {record.get('Camp Venue', '—')} · {record.get('Camp Dates', '—')}")
+        with right_col:
+            st.markdown(f"**Makerere Transport:** {record.get('Transport from Makerere', 'No')}")
+            st.markdown(
+                f"**Volunteer:** {record.get('Volunteer Interest', 'No')} "
+                f"{('(' + str(record.get('Volunteer Roles', '')) + ')') if record.get('Volunteer Roles') else ''}"
+            )
+            st.markdown(
+                f"**Project Showcase:** {record.get('Project Showcase', 'No')} "
+                f"{('— ' + str(record.get('Project Name', ''))) if record.get('Project Name') else ''}"
+            )
+            st.markdown(
+                f"**Payment:** {record.get('Payment Status', 'Not Paid') or 'Not Paid'} "
+                f"{('· Ref: ' + str(record.get('Payment Reference', ''))) if record.get('Payment Reference') else ''}"
+            )
+            verified_at = format_eat_timestamp(record.get("Verification Timestamp", ""))
+            if verified_at != "—":
+                st.markdown(
+                    f"**Verified (EAT):** {verified_at} "
+                    f"{('· ' + str(record.get('Verification Notes', ''))) if record.get('Verification Notes') else ''}"
+                )
 
 
 def _admin_page() -> None:
     if not _login_admin():
         return
     st.title("STEM Bootcamp Admin Dashboard")
-    verifier = st.text_input("Administrator name (required when verifying payments)", key="admin_verifier").strip()
     back_col, logout_col = st.columns(2, gap="small")
     with back_col:
         st.button(
@@ -516,81 +577,117 @@ def _admin_page() -> None:
     venues = list(CAMP_VENUES.values())
     kitovu = venues[0]["name"]
     nagalama = venues[1]["name"]
-    confirmed = df["Payment Status"].eq("Confirmed")
     pending = df["Payment Status"].eq("Pending Verification")
-    rejected = df["Payment Status"].eq("Rejected")
-    transport = df["Transport from Makerere"].eq("Yes")
-    volunteering = df["Volunteer Interest"].eq("Yes")
-    projects = df["Project Showcase"].eq("Yes")
     metrics = [
         ("Total registrations", len(df)),
         ("Kitovu", int(df["Camp Venue"].eq(kitovu).sum())),
         ("Nagalama", int(df["Camp Venue"].eq(nagalama).sum())),
-        ("Confirmed payments", int(confirmed.sum())),
         ("Pending verification", int(pending.sum())),
-        ("Rejected payments", int(rejected.sum())),
-        ("Transport requests", int(transport.sum())),
-        ("Volunteers", int(volunteering.sum())),
-        ("Project participants", int(projects.sum())),
     ]
-    for offset in range(0, len(metrics), 3):
-        columns = st.columns(3)
-        for column, (label, value) in zip(columns, metrics[offset : offset + 3]):
-            column.metric(label, value)
+    columns = st.columns(4)
+    for column, (label, value) in zip(columns, metrics):
+        column.metric(label, value)
 
     st.markdown("## Registrations")
-    filtered = _filtered_registrations(df)
-    st.dataframe(filtered, use_container_width=True, hide_index=True)
-    st.download_button(
-        "Download filtered registrations as CSV",
-        filtered.to_csv(index=False).encode("utf-8-sig"),
-        file_name="stem_bootcamp_registrations.csv",
-        mime="text/csv",
-    )
+    filtered, filter_summary = _filtered_registrations(df)
+    registrations_table(filtered, empty_message="No registrations match the current search or filters.")
+    _render_record_inspector(filtered)
+
+    if is_pdf_available():
+        try:
+            filtered_pdf = build_registrations_pdf(
+                filtered,
+                report_title="STEM Bootcamp 2027 - Official Registration Report",
+                subtitle_context=filter_summary,
+            )
+        except PdfGenerationError as exc:
+            st.warning(str(exc))
+        else:
+            st.download_button(
+                "Download Filtered Registrations (PDF)",
+                data=filtered_pdf,
+                file_name="stem_bootcamp_2027_registrations.pdf",
+                mime="application/pdf",
+                key="download_filtered_pdf",
+            )
+    else:
+        st.info("PDF report generation requires fpdf2. Ensure requirements.txt is updated and reboot the app on Streamlit Cloud.")
 
     st.markdown("## Manual payment verification")
     pending_df = df[
         df["Payment Status"].eq("Pending Verification")
         & df["Payment Reference"].astype(str).str.strip().ne("")
     ]
-    st.dataframe(pending_df, use_container_width=True, hide_index=True)
+    registrations_table(
+        pending_df,
+        empty_message="No submitted payments are awaiting verification.",
+    )
     if not pending_df.empty:
         id_options = pending_df["Registration ID"].astype(str).tolist()
+        option_labels = {
+            str(row["Registration ID"]): (
+                f"{row.get('Registration ID', '')} · {row.get('Full Name', '')} "
+                f"(Ref: {row.get('Payment Reference', '')})"
+            )
+            for _, row in pending_df.iterrows()
+        }
         with st.form("payment_verification"):
-            selected_id = st.selectbox("Registration ID", id_options)
+            selected_id = st.selectbox(
+                "Registration ID",
+                id_options,
+                format_func=lambda rid: option_labels.get(rid, rid),
+            )
             decision = st.radio("Decision", ["Confirmed", "Rejected"], horizontal=True)
-            notes = st.text_area("Verification notes")
+            notes = st.text_area("Verification notes (optional)")
             verify = st.form_submit_button("Save verification decision")
         if verify:
-            if not verifier:
-                st.error("Enter your administrator name before verifying a payment.")
+            try:
+                update_payment_status(selected_id, decision, "Admin", notes)
+            except GoogleSheetsError as exc:
+                st.error(f"Could not update payment status: {exc}")
             else:
-                try:
-                    update_payment_status(selected_id, decision, verifier, notes)
-                except GoogleSheetsError as exc:
-                    st.error(f"Could not update payment status: {exc}")
-                else:
-                    st.success(f"Payment marked {decision}.")
-                    st.rerun()
-    else:
-        st.info("No submitted payments are awaiting verification.")
+                st.success(f"Payment marked {decision}.")
+                st.rerun()
 
     st.markdown("## Venue reports")
     for venue in venues:
         venue_df = df[df["Camp Venue"].eq(venue["name"])]
-        with st.expander(f"{venue['name']} · {len(venue_df)} registrations"):
-            st.caption(
-                f"{venue['dates']} | Confirmed payments: {int(venue_df['Payment Status'].eq('Confirmed').sum())} | "
-                f"Pending: {int(venue_df['Payment Status'].eq('Pending Verification').sum())}"
+        confirmed_count = int(venue_df["Payment Status"].eq("Confirmed").sum())
+        pending_count = int(venue_df["Payment Status"].eq("Pending Verification").sum())
+        venue_report_header(
+            venue_name=venue["name"],
+            location=venue["location"],
+            dates=venue["dates"],
+            total_count=len(venue_df),
+            confirmed_count=confirmed_count,
+            pending_count=pending_count,
+        )
+        with st.expander(
+            f"View {venue['name']} registrations ({len(venue_df)})",
+            expanded=len(venue_df) > 0,
+        ):
+            registrations_table(
+                venue_df,
+                empty_message=f"No registrations recorded for {venue['name']} yet.",
             )
-            st.dataframe(venue_df, use_container_width=True, hide_index=True)
-            st.download_button(
-                f"Download {venue['name']} CSV",
-                venue_df.to_csv(index=False).encode("utf-8-sig"),
-                file_name=f"{venue['key']}_registrations.csv",
-                mime="text/csv",
-                key=f"download_{venue['key']}",
-            )
+        if is_pdf_available():
+            try:
+                venue_pdf = build_registrations_pdf(
+                    venue_df,
+                    report_title=f"STEM Bootcamp 2027 - {venue['name']} Report",
+                    subtitle_context=f"Venue Roster ({venue['location']})",
+                    venue_dates=venue["dates"],
+                )
+            except PdfGenerationError as exc:
+                st.warning(str(exc))
+            else:
+                st.download_button(
+                    f"Download {venue['name']} Report (PDF)",
+                    data=venue_pdf,
+                    file_name=f"stem_bootcamp_2027_{venue['key']}_report.pdf",
+                    mime="application/pdf",
+                    key=f"download_{venue['key']}_pdf",
+                )
 
 
 def main() -> None:

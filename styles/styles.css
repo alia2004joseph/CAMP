@@ -32,7 +32,7 @@ body,
 
 html,
 body,
-[class*="st-"],
+[class*="st-"]:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]),
 p,
 label,
 li,
@@ -42,6 +42,11 @@ select,
 button {
     font-family: var(--camp-body) !important;
     letter-spacing: 0;
+}
+
+[data-testid="stIconMaterial"],
+[class*="material-symbols"] {
+    font-family: "Material Symbols Rounded", "Material Symbols Outlined", sans-serif !important;
 }
 
 h1,
@@ -796,6 +801,175 @@ div[data-testid="stImage"] img {
     border: 1px solid var(--camp-line);
     border-radius: 14px;
     background: var(--camp-surface) !important;
+}
+
+[data-testid="stExpander"] {
+    border: 1px solid var(--camp-line) !important;
+    border-radius: 14px !important;
+    background: var(--camp-surface) !important;
+    overflow: hidden;
+}
+
+[data-testid="stExpander"] details summary {
+    background: #ffffff !important;
+    color: var(--camp-navy) !important;
+    font-weight: 600 !important;
+    padding: 0.75rem 1rem !important;
+}
+
+[data-testid="stExpander"] details summary:hover {
+    background: #f8fafc !important;
+}
+
+/* Executive Admin Registration Tables & Venue Report Panels */
+.stem-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0.5rem 0 0.85rem;
+    border: 1px solid var(--camp-line);
+    border-radius: 14px;
+    background: var(--camp-surface);
+}
+
+.stem-admin-table {
+    width: 100%;
+    min-width: 780px;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.86rem;
+    line-height: 1.45;
+}
+
+.stem-admin-table thead th {
+    padding: 0.72rem 0.9rem;
+    background: var(--camp-navy);
+    color: #ffffff;
+    font-family: var(--camp-display) !important;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.stem-admin-table tbody td {
+    padding: 0.78rem 0.9rem;
+    border-top: 1px solid var(--camp-line);
+    color: var(--camp-ink);
+    vertical-align: top;
+}
+
+.stem-admin-table tbody tr:nth-child(even) td {
+    background: #f8fafc;
+}
+
+.stem-admin-table tbody tr:hover td {
+    background: #f1f5f9;
+}
+
+.stem-cell-main {
+    display: block;
+    color: var(--camp-navy);
+    font-weight: 700;
+    font-size: 0.88rem;
+}
+
+.stem-cell-sub {
+    display: block;
+    margin-top: 0.14rem;
+    color: var(--camp-muted);
+    font-size: 0.78rem;
+    word-break: break-word;
+}
+
+.stem-cell-mono {
+    display: block;
+    margin-top: 0.16rem;
+    color: var(--camp-navy-light);
+    font-family: var(--camp-mono) !important;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.stem-status-tag {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.stem-status-tag.status-confirmed {
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    color: #166534;
+}
+
+.stem-status-tag.status-pending {
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+}
+
+.stem-status-tag.status-rejected {
+    background: #fee2e2;
+    border: 1px solid #fca5a5;
+    color: #991b1b;
+}
+
+.stem-status-tag.status-unpaid {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+}
+
+.stem-table-empty {
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--camp-line);
+    border-radius: 14px;
+    background: var(--camp-surface);
+    color: var(--camp-muted);
+    font-size: 0.92rem;
+}
+
+.stem-venue-report-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1.25rem;
+    margin-top: 0.9rem;
+    padding: 0.95rem 1.15rem;
+    border: 1px solid var(--camp-line);
+    border-radius: 14px;
+    background: var(--camp-surface);
+}
+
+.stem-venue-report-head h3 {
+    margin: 0.15rem 0 0;
+    color: var(--camp-navy);
+    font-size: 1.08rem;
+    font-weight: 800;
+}
+
+.stem-venue-report-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+    color: var(--camp-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.stem-venue-report-stats strong {
+    color: var(--camp-navy);
+    font-family: var(--camp-mono) !important;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Mobile-first breakpoints for monitoring cleanly on phones */
