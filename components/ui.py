@@ -281,23 +281,15 @@ def footer() -> None:
     _render_html(
         f"""
         <footer class="stem-footer">
-          <div class="stem-kicker">STEM Academy · Bootcamp 2027</div>
-          <h2>Together We Learn. Together We Grow.</h2>
-          <div class="stem-footer-grid">
-            <div>
-              <span class="stem-footer-label">Phone / WhatsApp</span>
-              <span class="stem-footer-value stem-mono">{primary_phone}<br>{secondary_phone}</span>
-            </div>
-            <div>
-              <span class="stem-footer-label">Official Payment Code</span>
-              <span class="stem-footer-value stem-mono">{escape(PAYMENT_CODE)}</span>
-            </div>
-            <div>
-              <span class="stem-footer-label">Payment Recipient</span>
-              <span class="stem-footer-value">{escape(PAYMENT_RECIPIENT)}</span>
-            </div>
+          <div class="stem-footer-brand">
+            <strong>STEM ACADEMY</strong>
+            <span>{escape(EVENT_TAGLINE)}</span>
           </div>
-          <p class="stem-footer-copy">{escape(EVENT_TAGLINE)}</p>
+          <div class="stem-footer-meta">
+            <span class="stem-mono">{primary_phone} · {secondary_phone}</span>
+            <span aria-hidden="true">·</span>
+            <span>Pay code <strong class="stem-mono">{escape(PAYMENT_CODE)}</strong> ({escape(PAYMENT_RECIPIENT)})</span>
+          </div>
         </footer>
         """
     )

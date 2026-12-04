@@ -583,54 +583,51 @@ div[data-testid="stImage"] img {
     line-height: 1.6;
 }
 
-/* Footer */
+/* Compact footer */
 .stem-footer {
-    margin-top: 2.75rem;
-    padding: 1.65rem;
-    border-radius: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem 1.25rem;
+    margin-top: 1.75rem;
+    padding: 0.85rem 1.15rem;
+    border-radius: 14px;
     background: var(--camp-navy);
     color: #ffffff;
 }
 
-.stem-footer .stem-kicker {
+.stem-footer-brand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.65rem;
+}
+
+.stem-footer-brand strong {
     color: var(--camp-yellow);
+    font-family: var(--camp-display) !important;
+    font-size: 0.9rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
 }
 
-.stem-footer h2 {
-    margin: 0.4rem 0 0.75rem;
-    color: #ffffff;
-    font-size: clamp(1.35rem, 2.8vw, 1.75rem);
-}
-
-.stem-footer-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.stem-footer-label {
-    display: block;
-    color: #94a3b8;
-    font-size: 0.76rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-}
-
-.stem-footer-value {
-    display: block;
-    margin-top: 0.2rem;
-    color: var(--camp-yellow);
-    font-weight: 700;
-    font-size: 0.95rem;
-}
-
-.stem-footer-copy {
-    margin: 1rem 0 0;
+.stem-footer-brand span {
     color: #cbd5e1;
-    font-size: 0.84rem;
+    font-size: 0.8rem;
+}
+
+.stem-footer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.55rem;
+    color: #e2e8f0;
+    font-size: 0.82rem;
+}
+
+.stem-footer-meta strong {
+    color: var(--camp-yellow);
 }
 
 /* Buttons & inputs */
@@ -741,8 +738,7 @@ div[data-testid="stImage"] img {
     .stem-hero-venues,
     .stem-track-grid,
     .stem-buddy-grid,
-    .stem-activity-groups,
-    .stem-footer-grid {
+    .stem-activity-groups {
         grid-template-columns: 1fr;
     }
 
@@ -750,10 +746,16 @@ div[data-testid="stImage"] img {
         margin: 1.75rem 0 0.85rem;
     }
 
-    .stem-activities-band,
-    .stem-footer {
+    .stem-activities-band {
         padding: 1.15rem;
         border-radius: 16px;
+    }
+
+    .stem-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.35rem;
+        padding: 0.8rem 1rem;
     }
 }
 
