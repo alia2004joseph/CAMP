@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PREVIEW_PORT) || 3000;
 const HOST = "0.0.0.0";
 const ROOT_DIR = process.cwd();
 

@@ -136,6 +136,7 @@ def build_receipt_qr_payload(record: Mapping[str, object]) -> str:
     """Build compact offline check-in payload encoded into the receipt QR code."""
     reg_id = str(record.get("Registration ID", "")).strip() or "-"
     full_name = str(record.get("Full Name", "")).strip() or "-"
+    phone_number = str(record.get("Phone Number", "")).strip() or "-"
     school = str(record.get("School", "")).strip()
     student_class = str(record.get("Class", "")).strip()
     school_line = f"{school} ({student_class})" if school and student_class else (school or student_class or "-")
@@ -148,6 +149,7 @@ def build_receipt_qr_payload(record: Mapping[str, object]) -> str:
             "STEM ACADEMY BOOTCAMP 2027",
             f"ID: {reg_id}",
             f"Name: {full_name}",
+            f"Phone: {phone_number}",
             f"School: {school_line}",
             f"Venue: {venue}",
             f"Dates: {dates}",
@@ -331,16 +333,22 @@ def build_registrations_pdf(
         reg_time = format_eat_timestamp(row.get("Timestamp", ""))
         reg_id = str(row.get("Registration ID", "")).strip()
         full_name = str(row.get("Full Name", "")).strip()
+        phone = str(row.get("Phone Number", "")).strip()
         email = str(row.get("Email", "")).strip()
         school = str(row.get("School", "")).strip()
         student_class = str(row.get("Class", "")).strip()
         venue = str(row.get("Camp Venue", "")).strip()
         dates = str(row.get("Camp Dates", "")).strip()
 
+        contact_lines = [full_name]
+        if phone:
+            contact_lines.append(phone)
+        contact_lines.extend([email, f"ID: {reg_id}"])
+
         cells = [
             str(row_idx),
             _pdf_safe(reg_time),
-            _pdf_safe(f"{full_name}\n{email}\nID: {reg_id}"),
+            _pdf_safe("\n".join(contact_lines)),
             _pdf_safe(f"{school}\nClass: {student_class}" if student_class else school),
             _pdf_safe(f"{venue}\n{dates}" if dates else venue),
             _pdf_safe(_row_logistics_summary(row)),
@@ -500,6 +508,7 @@ def build_participant_receipt_pdf(record: dict[str, str]) -> bytes:
     participant_rows = [
         ("Registration ID", reg_id),
         ("Full Name", str(record.get("Full Name", ""))),
+        ("Phone Number", str(record.get("Phone Number", ""))),
         ("Registered Email", str(record.get("Email", ""))),
         ("School & Class", school_display),
         ("Camp Venue", venue),

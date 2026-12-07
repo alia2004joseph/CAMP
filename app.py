@@ -28,6 +28,7 @@ from components.ui import (
 )
 from utils.constants import (
     CAMP_VENUES,
+    DEFAULT_PHONE_PREFIX,
     EVENT_TAGLINE,
     OFFICIAL_SENDER_EMAIL,
     PAYMENT_CODE,
@@ -51,6 +52,7 @@ from utils.validation import (
     is_valid_email,
     normalize_email,
     normalize_transaction_id,
+    normalize_ug_phone,
     normalize_uppercase_text,
     validate_payment,
     validate_registration,
@@ -214,9 +216,12 @@ def _new_registration_section() -> None:
     if existing_registration_id:
         venue_key = st.session_state["registration_venue"]
         venue = _selected_venue(venue_key)
+        resume_rec = st.session_state.get("payment_resume_record") or {}
+        saved_phone = str(resume_rec.get("Phone Number", "")).strip()
+        phone_note = f"  ·  **Phone:** {saved_phone}" if saved_phone else ""
         st.success(f"Registration received. Your Registration ID is **{existing_registration_id}**.")
         st.warning("Save or screenshot your Registration ID for your records. You can use your registered email anytime to check your status or submit payment details.")
-        st.write(f"**Venue:** {venue['name']}  ·  **Dates:** {venue['dates']}")
+        st.write(f"**Venue:** {venue['name']}  ·  **Dates:** {venue['dates']}{phone_note}")
         _show_payment_instructions()
         st.info("Your registration is saved. Payment is not required to complete registration.")
         col1, col2 = st.columns(2, gap="small")
@@ -253,6 +258,13 @@ def _new_registration_section() -> None:
     st.subheader("Student information")
     st.caption("Student names, schools, classes, and project names are automatically formatted in UPPERCASE.")
     full_name = st.text_input("Full name", key="registration_full_name")
+    phone_number = st.text_input(
+        "Phone number (Uganda +256)",
+        value=DEFAULT_PHONE_PREFIX,
+        placeholder="+256 7XX XXX XXX",
+        help="Pre-filled with Uganda (+256). Enter your 9-digit mobile number after +256.",
+        key="registration_phone_number",
+    )
     email = st.text_input("Email address", key="registration_email")
     school = st.text_input("School", key="registration_school")
     student_class = st.text_input("Class", key="registration_class")
@@ -300,6 +312,7 @@ def _new_registration_section() -> None:
 
     data = {
         "Full Name": normalize_uppercase_text(full_name),
+        "Phone Number": normalize_ug_phone(phone_number),
         "Email": normalize_email(email),
         "School": normalize_uppercase_text(school),
         "Class": normalize_uppercase_text(student_class),
@@ -417,8 +430,14 @@ def _payment_status_section() -> None:
     venue = _selected_venue(venue_key)
     st.success(f"Registration found: **{payment_record['Registration ID']}**")
     participant_name = payment_record.get("Full Name", "").strip()
-    details_line = f"**Participant:** {participant_name} · " if participant_name else ""
-    st.write(f"{details_line}**Venue:** {venue['name']} · **Dates:** {venue['dates']}")
+    participant_phone = payment_record.get("Phone Number", "").strip()
+    details_parts = []
+    if participant_name:
+        details_parts.append(f"**Participant:** {participant_name}")
+    if participant_phone:
+        details_parts.append(f"**Phone:** {participant_phone}")
+    details_parts.extend([f"**Venue:** {venue['name']}", f"**Dates:** {venue['dates']}"])
+    st.write(" · ".join(details_parts))
 
     payment_reference = payment_record.get("Payment Reference", "").strip()
     if payment_reference:
@@ -553,7 +572,7 @@ def _login_admin() -> bool:
 
 
 def _filtered_registrations(df: pd.DataFrame) -> tuple[pd.DataFrame, str]:
-    search = st.text_input("Search name, email, or registration ID").strip().casefold()
+    search = st.text_input("Search name, phone, email, or registration ID").strip().casefold()
     venues = ["All venues"] + sorted(df.get("Camp Venue", pd.Series(dtype=str)).dropna().unique().tolist())
     statuses = ["All payment statuses"] + sorted(df.get("Payment Status", pd.Series(dtype=str)).dropna().unique().tolist())
     col1, col2 = st.columns(2)
@@ -601,6 +620,7 @@ def _render_record_inspector(df: pd.DataFrame) -> None:
         with left_col:
             st.markdown(f"**Registered (EAT):** {format_eat_timestamp(record.get('Timestamp', ''))}")
             st.markdown(f"**Student:** {record.get('Full Name', '—')}")
+            st.markdown(f"**Phone:** {record.get('Phone Number') or '—'}")
             st.markdown(f"**Email:** {record.get('Email', '—')}")
             st.markdown(f"**School / Class:** {record.get('School', '—')} ({record.get('Class', '—')})")
             st.markdown(f"**Venue:** {record.get('Camp Venue', '—')} · {record.get('Camp Dates', '—')}")

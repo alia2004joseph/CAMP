@@ -86,6 +86,7 @@ def is_email_configured() -> bool:
 def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
     reg_id = str(record.get("Registration ID", "")).strip() or "—"
     full_name = str(record.get("Full Name", "")).strip() or "Participant"
+    phone_number = str(record.get("Phone Number", "")).strip()
     venue = str(record.get("Camp Venue", "")).strip() or "STEM Bootcamp 2027 Venue"
     dates = str(record.get("Camp Dates", "")).strip() or "January 2027"
     ref = str(record.get("Payment Reference", "")).strip() or "—"
@@ -113,6 +114,7 @@ def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
         "Your Official Registration & Payment Receipt PDF (including your check-in QR code) is attached to this email.",
         "",
         f"Registration ID: {reg_id}",
+        *( [f"Phone Number: {phone_number}"] if phone_number else [] ),
         f"Camp Venue: {venue}",
         f"Camp Dates: {dates}",
         f"Amount Paid: {amount_fmt} ({method})",
@@ -139,6 +141,13 @@ def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
         else ""
     )
 
+    phone_row_html = (
+        f'<tr><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;">Phone Number</td>'
+        f'<td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#0f172a;font-size:14px;font-weight:600;text-align:right;font-family:monospace;">{escape(phone_number)}</td></tr>'
+        if phone_number
+        else ""
+    )
+
     html_body = f"""<!doctype html>
 <html>
   <body style="margin:0;padding:24px 12px;background:#f8fafc;font-family:Segoe UI,Roboto,Arial,sans-serif;color:#0f172a;">
@@ -155,6 +164,7 @@ def _build_confirmed_bodies(record: dict[str, str]) -> tuple[str, str, str]:
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:18px;">
           <table style="width:100%;border-collapse:collapse;">
             <tr><td style="padding:8px 0;color:#64748b;font-size:13px;">Registration ID</td><td style="padding:8px 0;color:#0b152b;font-size:14px;font-weight:700;text-align:right;font-family:monospace;">{escape(reg_id)}</td></tr>
+            {phone_row_html}
             <tr><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;">Camp Venue</td><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#0f172a;font-size:14px;font-weight:600;text-align:right;">{escape(venue)}</td></tr>
             <tr><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;">Camp Dates</td><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#0f172a;font-size:14px;font-weight:600;text-align:right;">{escape(dates)}</td></tr>
             <tr><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;">Amount Paid</td><td style="padding:8px 0;border-top:1px solid #e2e8f0;color:#166534;font-size:14px;font-weight:700;text-align:right;">{escape(amount_fmt)} ({escape(method)})</td></tr>

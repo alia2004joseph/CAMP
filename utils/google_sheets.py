@@ -18,7 +18,7 @@ except ModuleNotFoundError as exc:
     Credentials = None  # type: ignore[assignment]
     _GSPREAD_IMPORT_ERROR = exc
 
-from utils.constants import SHEET_HEADERS, WORKSHEET_NAME
+from utils.constants import LEGACY_SHEET_HEADERS, SHEET_HEADERS, WORKSHEET_NAME
 
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
@@ -115,6 +115,16 @@ def _worksheet():
     try:
         rows = _call_with_retry(worksheet.get_all_values)
         if not rows or not rows[0] or not any(str(cell).strip() for cell in rows[0]):
+            end_cell = gspread.utils.rowcol_to_a1(1, len(SHEET_HEADERS))
+            _call_with_retry(
+                worksheet.update,
+                [SHEET_HEADERS],
+                range_name=f"A1:{end_cell}",
+                value_input_option="RAW",
+            )
+        elif rows[0] == LEGACY_SHEET_HEADERS:
+            if worksheet.col_count < len(SHEET_HEADERS):
+                _call_with_retry(worksheet.resize, cols=len(SHEET_HEADERS))
             end_cell = gspread.utils.rowcol_to_a1(1, len(SHEET_HEADERS))
             _call_with_retry(
                 worksheet.update,

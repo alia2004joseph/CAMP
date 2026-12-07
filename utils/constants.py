@@ -14,6 +14,7 @@ PAYMENT_CODE = "6701543"
 PAYMENT_RECIPIENT = "Inter-University Mentorship Forum"
 PAYMENT_TRANSACTION_ID_LENGTH = 12
 REGISTRATION_FEE_UGX = 150_000
+DEFAULT_PHONE_PREFIX = "+256 "
 
 CAMP_VENUES = {
     "kitovu": {
@@ -202,4 +203,6 @@ SHEET_HEADERS = [
     "Verified By",
     "Verification Timestamp",
     "Verification Notes",
+    "Phone Number",
 ]
+LEGACY_SHEET_HEADERS = SHEET_HEADERS[:-1]

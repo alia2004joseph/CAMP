@@ -419,6 +419,7 @@ def registrations_table(df, empty_message: str = "No registration records to dis
         registered_eat = format_eat_timestamp(row.get("Timestamp", ""))
         reg_id = str(row.get("Registration ID", "")).strip() or "—"
         full_name = str(row.get("Full Name", "")).strip() or "—"
+        phone_number = str(row.get("Phone Number", "")).strip()
         email = str(row.get("Email", "")).strip() or "—"
         school = str(row.get("School", "")).strip() or "—"
         student_class = str(row.get("Class", "")).strip()
@@ -459,7 +460,8 @@ def registrations_table(df, empty_message: str = "No registration records to dis
             f'<td><span class="stem-cell-main">{escape(registered_eat)}</span>'
             f'<span class="stem-cell-mono">{escape(reg_id)}</span></td>'
             f'<td><span class="stem-cell-main">{escape(full_name)}</span>'
-            f'<span class="stem-cell-sub">{escape(email)}</span></td>'
+            + (f'<span class="stem-cell-mono">{escape(phone_number)}</span>' if phone_number else "")
+            + f'<span class="stem-cell-sub">{escape(email)}</span></td>'
             f'<td><span class="stem-cell-main">{escape(school)}</span>'
             + (f'<span class="stem-cell-sub">{escape(student_class)}</span>' if student_class else "")
             + "</td>"
