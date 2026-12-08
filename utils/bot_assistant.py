@@ -86,7 +86,10 @@ def _format_ug_display(local_phone: str) -> str:
 
 
 def _has_any(text: str, keywords: tuple[str, ...]) -> bool:
-    return any(keyword in text for keyword in keywords)
+    return any(
+        re.search(rf"(?<!\w){re.escape(keyword)}(?!\w)", text)
+        for keyword in keywords
+    )
 
 
 def _admin_data_restricted_reply() -> str:
@@ -218,7 +221,24 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         return _lookup_status_reply(email_match.group(0))
 
     # Receipt, QR, Verification email & Spam folder
-    if _has_any(text, ("receipt", "pdf", "spam", "junk", "gmail", "verification email", "inbox", "ticket", "pass")) or re.search(r"\bqr\b", text):
+    if _has_any(
+        text,
+        (
+            "receipt",
+            "receipts",
+            "qr",
+            "qr code",
+            "pdf",
+            "spam",
+            "junk",
+            "gmail",
+            "verification email",
+            "inbox",
+            "ticket",
+            "tickets",
+            "camp pass",
+        ),
+    ):
         return (
             "**Official PDF Receipt, QR Code & Verification Email**\n"
             "- Every confirmed participant receives an **Official Payment Receipt (PDF)** containing a scannable **offline check-in QR code** (with Registration ID, Student Name, Phone, School, Venue, and Status).\n"
@@ -229,7 +249,7 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         )
 
     # Check status intent (without an email supplied yet)
-    if _has_any(text, ("status", "check my", "approved", "verified", "confirm", "pending", "rejected")):
+    if _has_any(text, ("status", "check my", "approved", "verified", "confirm", "confirmed", "pending", "rejected", "verification")):
         return (
             "**How to Check Your Live Status Here:**\n"
             "Just type your **registered email address** in this chat (for example `student@example.com`), "
@@ -244,17 +264,24 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         text,
         (
             "pay",
+            "paying",
+            "paid",
+            "payment",
+            "payments",
             "airtel",
+            "airtel money",
             "185",
+            "*185*9#",
             "6701543",
             "merchant",
+            "pay code",
             "mtn",
             "momo",
             "transaction",
+            "transaction id",
             "reference",
             "ussd",
             "inter-university",
-            "money",
         ),
     ):
         return (
@@ -273,7 +300,25 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         )
 
     # Registration guide / phone +256 / uppercase / duplicate email
-    if _has_any(text, ("register", "sign up", "form", "step", "+256", "256", "uppercase", "duplicate", "email already")):
+    if _has_any(
+        text,
+        (
+            "register",
+            "registering",
+            "registration",
+            "sign up",
+            "signup",
+            "registration form",
+            "step-by-step",
+            "steps",
+            "+256",
+            "256",
+            "uppercase",
+            "duplicate",
+            "email already",
+            "phone number",
+        ),
+    ):
         return (
             "**Step-by-Step Registration Guide**\n"
             "1. Click **← Back**, open **Register / Payment Status**, and select **New Registration**.\n"
@@ -287,7 +332,38 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         )
 
     # Venues, dates, fees, transport
-    if _has_any(text, ("venue", "kitovu", "nagalama", "date", "days", "when", "where", "fee", "cost", "price", "how much", "ugx", "transport", "makerere", "location")) or re.search(r"\bbus\b", text):
+    if _has_any(
+        text,
+        (
+            "venue",
+            "venues",
+            "kitovu",
+            "nagalama",
+            "dates",
+            "camp date",
+            "camp dates",
+            "when is the camp",
+            "when is bootcamp",
+            "when is the bootcamp",
+            "where is the camp",
+            "where is bootcamp",
+            "where is it",
+            "how many days",
+            "fee",
+            "fees",
+            "cost",
+            "price",
+            "how much is the camp",
+            "how much is bootcamp",
+            "how much",
+            "ugx",
+            "transport",
+            "makerere",
+            "bus",
+            "location",
+            "locations",
+        ),
+    ):
         kitovu = CAMP_VENUES["kitovu"]
         nagalama = CAMP_VENUES["nagalama"]
         return (
@@ -301,7 +377,34 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         )
 
     # Curriculum, Code Buddy, Games, Projects, Volunteers
-    if _has_any(text, ("learn", "track", "curriculum", "code buddy", "game", "activity", "activities", "project", "volunteer", "skill", "coding", "robotics", "certificate", "artificial intelligence")) or re.search(r"\bai\b", text):
+    if _has_any(
+        text,
+        (
+            "learn",
+            "track",
+            "tracks",
+            "curriculum",
+            "code buddy",
+            "game",
+            "games",
+            "activity",
+            "activities",
+            "project",
+            "projects",
+            "volunteer",
+            "volunteers",
+            "volunteering",
+            "skill",
+            "skills",
+            "coding",
+            "programming",
+            "robotics",
+            "ai",
+            "artificial intelligence",
+            "certificate",
+            "certificates",
+        ),
+    ):
         tracks = "\n".join(f"- **{item['index']}. {item['title']}:** {item['description']}" for item in PROGRAMME)
         pillars = ", ".join(p["title"] for p in CODE_BUDDY_PILLARS)
         games_count = sum(len(group["items"]) for group in CAMP_ACTIVITIES_GROUPS)
@@ -316,7 +419,23 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         )
 
     # Human support / WhatsApp / phone numbers
-    if _has_any(text, ("help", "whatsapp", "call", "support", "organizer", "alia", "human", "talk", "person", "number")):
+    if _has_any(
+        text,
+        (
+            "help",
+            "whatsapp",
+            "call",
+            "support",
+            "organizer",
+            "organizers",
+            "alia",
+            "human",
+            "talk to someone",
+            "contact",
+            "contact number",
+            "phone",
+        ),
+    ):
         return (
             "**Camp Support & Direct Guidance**\n"
             f"- **WhatsApp Registration & Payment Guide:** **{GUIDANCE_CONTACT_NAME}** — [`{_format_ug_display(GUIDANCE_WHATSAPP_NUMBER)}`]({GUIDANCE_WHATSAPP_URL})\n"
@@ -325,7 +444,19 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
             None,
         )
 
-    if _has_any(text, ("hi", "hello", "hey", "good morning", "good afternoon", "good evening", "thanks", "thank you")):
+    if _has_any(
+        text,
+        (
+            "hi",
+            "hello",
+            "hey",
+            "good morning",
+            "good afternoon",
+            "good evening",
+            "thanks",
+            "thank you",
+        ),
+    ):
         return (
             "Hello! Happy to help with **STEM Bootcamp 2027**. "
             "Ask me about **venues & dates**, **UGX 150,000 fee**, **Airtel Money `*185*9#` (`6701543`)**, "
@@ -334,9 +465,12 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
         )
 
     return (
-        "I can help with **camp venues & dates**, **UGX 150,000 fees**, **Airtel Money (`*185*9#`, Merchant ID `6701543`)**, "
-        "**step-by-step registration**, **receipts & QR codes**, or **live status lookup**.\n\n"
-        "- Try tapping one of the quick topic buttons above, or type your **registered email address** to check your status.\n"
-        f"- For personal assistance, message **{GUIDANCE_CONTACT_NAME}** on WhatsApp at [`{_format_ug_display(GUIDANCE_WHATSAPP_NUMBER)}`]({GUIDANCE_WHATSAPP_URL}).",
+        f"I'm sorry, I am dedicated specifically to **{EVENT_NAME}**, so I don't have information on general or outside topics like that.\n\n"
+        "Here is what I can happily help you with:\n"
+        "- **Camp venues, dates & fees** (Kitovu & Nagalama, UGX 150,000)\n"
+        f"- **Airtel Money payment** (`{PAYMENT_USSD}`, Merchant ID `{PAYMENT_CODE}`)\n"
+        "- **Step-by-step registration** (including `+256` phone format)\n"
+        "- **Live status & PDF receipt** — just enter your **registered email address** below\n\n"
+        f"If you need personal camp assistance, message **{GUIDANCE_CONTACT_NAME}** on WhatsApp at [`{_format_ug_display(GUIDANCE_WHATSAPP_NUMBER)}`]({GUIDANCE_WHATSAPP_URL}).",
         None,
     )
