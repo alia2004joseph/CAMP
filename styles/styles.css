@@ -1331,9 +1331,9 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
         max-width: none !important;
     }
 
-    [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="stColumn"]:last-child,
-    [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="column"]:last-child,
-    [data-testid="stHorizontalBlock"]:has(.stem-topline) > div:last-child {
+    [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="stColumn"]:not(:first-child),
+    [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="column"]:not(:first-child),
+    [data-testid="stHorizontalBlock"]:has(.stem-topline) > div:not(:first-child) {
         flex: 0 0 auto !important;
         width: auto !important;
         min-width: auto !important;
@@ -1454,11 +1454,25 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
     }
 
     .stem-brand {
-        font-size: 0.94rem;
+        font-size: 0.9rem;
+        gap: 0.55rem;
     }
 
     .stem-brand small {
-        font-size: 0.6rem;
+        font-size: 0.58rem;
+    }
+
+    .stem-mark {
+        width: 36px;
+        height: 36px;
+        font-size: 0.98rem;
+    }
+
+    [data-testid="stColumn"]:has(.stem-admin-trigger-marker) .stButton > button,
+    [data-testid="column"]:has(.stem-admin-trigger-marker) .stButton > button {
+        min-height: 36px;
+        padding: 0.3rem 0.62rem;
+        font-size: 0.78rem !important;
     }
 
     .stem-hero-copy h1 {
@@ -1472,6 +1486,80 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
     .stem-kpi-value {
         font-size: 1.65rem;
     }
+}
+
+/* Camp Help Bot view (light-mode locked, clean secondary quick prompts) */
+.stem-bot-quick-marker {
+    display: none;
+}
+
+div:has(> [data-testid="stMarkdownContainer"] .stem-bot-quick-marker),
+[data-testid="stElementContainer"]:has(.stem-bot-quick-marker) {
+    display: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: 0 !important;
+}
+
+[data-testid="stColumn"]:has(.stem-bot-quick-marker) .stButton > button,
+[data-testid="column"]:has(.stem-bot-quick-marker) .stButton > button {
+    min-height: 42px;
+    padding: 0.45rem 0.85rem;
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 10px !important;
+    color: var(--camp-navy) !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    text-align: left !important;
+    box-shadow: 0 2px 6px rgba(11, 21, 43, 0.04) !important;
+}
+
+[data-testid="stColumn"]:has(.stem-bot-quick-marker) .stButton > button:hover,
+[data-testid="column"]:has(.stem-bot-quick-marker) .stButton > button:hover {
+    background: #eff6ff !important;
+    border-color: var(--camp-navy) !important;
+    color: var(--camp-navy) !important;
+    transform: none !important;
+}
+
+[data-testid="stChatMessage"] {
+    background: #ffffff !important;
+    border: 1px solid var(--camp-line) !important;
+    border-radius: 14px !important;
+    padding: 0.85rem 1rem !important;
+    color: var(--camp-ink) !important;
+}
+
+[data-testid="stChatMessage"] p,
+[data-testid="stChatMessage"] li,
+[data-testid="stChatMessage"] strong {
+    color: var(--camp-ink) !important;
+}
+
+[data-testid="stChatMessage"] code {
+    background: #f1f5f9 !important;
+    color: var(--camp-navy) !important;
+    padding: 0.1rem 0.35rem;
+    border-radius: 5px;
+    font-weight: 700;
+}
+
+[data-testid="stChatInput"] {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 14px !important;
+}
+
+[data-testid="stChatInput"] textarea {
+    color: var(--camp-ink) !important;
+    background: transparent !important;
+    -webkit-text-fill-color: var(--camp-ink) !important;
+}
+
+[data-testid="stChatInput"] button {
+    background: var(--camp-orange) !important;
+    color: #ffffff !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
