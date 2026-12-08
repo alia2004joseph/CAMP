@@ -1313,7 +1313,8 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
         padding: 0.15rem 0;
     }
 
-    [data-testid="stHorizontalBlock"]:has(.stem-topline) {
+    [data-testid="stHorizontalBlock"]:has(.stem-topline),
+    [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) {
         flex-direction: row !important;
         align-items: center !important;
         justify-content: space-between !important;
@@ -1324,7 +1325,10 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
 
     [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="stColumn"]:first-child,
     [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="column"]:first-child,
-    [data-testid="stHorizontalBlock"]:has(.stem-topline) > div:first-child {
+    [data-testid="stHorizontalBlock"]:has(.stem-topline) > div:first-child,
+    [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) > [data-testid="stColumn"]:first-child,
+    [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) > [data-testid="column"]:first-child,
+    [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) > div:first-child {
         flex: 1 1 auto !important;
         width: auto !important;
         min-width: 0 !important;
@@ -1333,7 +1337,10 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
 
     [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="stColumn"]:not(:first-child),
     [data-testid="stHorizontalBlock"]:has(.stem-topline) > [data-testid="column"]:not(:first-child),
-    [data-testid="stHorizontalBlock"]:has(.stem-topline) > div:not(:first-child) {
+    [data-testid="stHorizontalBlock"]:has(.stem-topline) > div:not(:first-child),
+    [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) > [data-testid="stColumn"]:not(:first-child),
+    [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) > [data-testid="column"]:not(:first-child),
+    [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) > div:not(:first-child) {
         flex: 0 0 auto !important;
         width: auto !important;
         min-width: auto !important;
@@ -1488,7 +1495,76 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
     }
 }
 
-/* Camp Help Bot view (light-mode locked, clean secondary quick prompts) */
+/* Dedicated AI Help Bot window (clean, distraction-free chat interface) */
+.block-container:has(.stem-bot-topbar) {
+    max-width: 780px !important;
+    padding-top: 1.5rem !important;
+    padding-bottom: 2.5rem !important;
+}
+
+.stem-bot-topbar {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.2rem 0;
+}
+
+.stem-bot-badge {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--camp-navy);
+    color: var(--camp-yellow);
+    font-weight: 800;
+    font-size: 0.95rem;
+    flex: 0 0 auto;
+}
+
+.stem-bot-name {
+    color: var(--camp-navy);
+    font-family: var(--camp-display) !important;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.stem-bot-sub {
+    color: var(--camp-muted);
+    font-size: 0.76rem;
+    font-weight: 500;
+}
+
+[data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) {
+    align-items: center;
+    padding-bottom: 0.65rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--camp-line);
+}
+
+.stem-bot-empty-hero {
+    text-align: center;
+    padding: 2.25rem 1rem 1.25rem;
+}
+
+.stem-bot-empty-hero h2 {
+    margin: 0 0 0.45rem;
+    color: var(--camp-navy);
+    font-family: var(--camp-display) !important;
+    font-size: clamp(1.35rem, 3vw, 1.8rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.stem-bot-empty-hero p {
+    margin: 0 auto;
+    max-width: 52ch;
+    color: var(--camp-muted);
+    font-size: 0.94rem;
+    line-height: 1.5;
+}
+
 .stem-bot-quick-marker {
     display: none;
 }
@@ -1503,16 +1579,16 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-bot-quick-marker),
 
 [data-testid="stColumn"]:has(.stem-bot-quick-marker) .stButton > button,
 [data-testid="column"]:has(.stem-bot-quick-marker) .stButton > button {
-    min-height: 42px;
-    padding: 0.45rem 0.85rem;
+    min-height: 44px;
+    padding: 0.55rem 0.9rem;
     background: #ffffff !important;
     border: 1px solid #cbd5e1 !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     color: var(--camp-navy) !important;
-    font-size: 0.85rem !important;
+    font-size: 0.86rem !important;
     font-weight: 600 !important;
     text-align: left !important;
-    box-shadow: 0 2px 6px rgba(11, 21, 43, 0.04) !important;
+    box-shadow: 0 1px 4px rgba(11, 21, 43, 0.04) !important;
 }
 
 [data-testid="stColumn"]:has(.stem-bot-quick-marker) .stButton > button:hover,
@@ -1526,9 +1602,10 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-bot-quick-marker),
 [data-testid="stChatMessage"] {
     background: #ffffff !important;
     border: 1px solid var(--camp-line) !important;
-    border-radius: 14px !important;
-    padding: 0.85rem 1rem !important;
+    border-radius: 16px !important;
+    padding: 0.95rem 1.1rem !important;
     color: var(--camp-ink) !important;
+    box-shadow: 0 2px 8px rgba(11, 21, 43, 0.03);
 }
 
 [data-testid="stChatMessage"] p,
@@ -1545,10 +1622,17 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-bot-quick-marker),
     font-weight: 700;
 }
 
+[data-testid="stBottom"],
+[data-testid="stBottom"] > div,
+[data-testid="stBottomBlockContainer"] {
+    background: var(--camp-bg) !important;
+}
+
 [data-testid="stChatInput"] {
     background: #ffffff !important;
     border: 1px solid #cbd5e1 !important;
-    border-radius: 14px !important;
+    border-radius: 16px !important;
+    box-shadow: 0 4px 16px rgba(11, 21, 43, 0.06);
 }
 
 [data-testid="stChatInput"] textarea {

@@ -70,7 +70,7 @@ from utils.email_service import (
     is_email_configured,
     send_verification_email,
 )
-from utils.bot_assistant import QUICK_PROMPTS, bot_welcome_message, reply_to_user
+from utils.bot_assistant import QUICK_PROMPTS, reply_to_user
 
 st.set_page_config(
     page_title="STEM Academy | Bootcamp 2027",
@@ -121,15 +121,8 @@ def _exit_bot() -> None:
 
 
 def _reset_bot_chat() -> None:
-    st.session_state["bot_messages"] = [
-        {"role": "assistant", "content": bot_welcome_message()}
-    ]
+    st.session_state["bot_messages"] = []
     st.session_state.pop("bot_receipt_record", None)
-
-
-def _go_from_bot_to_register(mode: str = "New Registration") -> None:
-    _exit_bot()
-    _navigate_to_register(mode)
 
 
 def _navigate_to_register(mode: str = "New Registration") -> None:
@@ -850,10 +843,7 @@ def _admin_page() -> None:
 
 
 def _handle_bot_submission(prompt_text: str) -> None:
-    messages = st.session_state.setdefault(
-        "bot_messages",
-        [{"role": "assistant", "content": bot_welcome_message()}],
-    )
+    messages = st.session_state.setdefault("bot_messages", [])
     messages.append({"role": "user", "content": prompt_text})
     reply, receipt_record = reply_to_user(prompt_text)
     messages.append({"role": "assistant", "content": reply})
@@ -864,92 +854,85 @@ def _handle_bot_submission(prompt_text: str) -> None:
 
 
 def _help_bot_page() -> None:
-    topbar()
-
-    nav_left, nav_mid, nav_right = st.columns([1.2, 1.3, 1.0], gap="small")
-    with nav_left:
+    title_col, clear_col, exit_col = st.columns([3.8, 1.0, 1.0], gap="small")
+    with title_col:
+        st.markdown(
+            """
+            <div class="stem-bot-topbar">
+                <div class="stem-bot-badge" aria-hidden="true">✦</div>
+                <div>
+                    <div class="stem-bot-name">Bootcamp 2027 Help Bot</div>
+                    <div class="stem-bot-sub">Ask questions or enter your email to check status</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with clear_col:
         st.markdown('<span class="stem-admin-trigger-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
         st.button(
-            "← Back to Showcase",
-            key="bot_back_home",
-            on_click=_exit_bot,
-            use_container_width=True,
-        )
-    with nav_mid:
-        st.button(
-            "New Registration",
-            key="bot_go_register",
-            on_click=_go_from_bot_to_register,
-            args=("New Registration",),
-            use_container_width=True,
-        )
-    with nav_right:
-        st.markdown('<span class="stem-admin-trigger-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
-        st.button(
-            "Clear chat",
+            "New chat",
             key="bot_clear_chat",
             on_click=_reset_bot_chat,
             use_container_width=True,
         )
+    with exit_col:
+        st.markdown('<span class="stem-admin-trigger-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
+        st.button(
+            "← Back",
+            key="bot_back_home",
+            on_click=_exit_bot,
+            use_container_width=True,
+        )
 
-    section_heading(
-        "Instant Free Assistant",
-        "STEM Bootcamp 2027 Help Bot",
-        "Ask about venues, UGX 150,000 Airtel Money (*185*9# ID 6701543), registration steps, or type your registered email to check your live status.",
-    )
+    messages = st.session_state.setdefault("bot_messages", [])
 
-    if "bot_messages" not in st.session_state or not st.session_state["bot_messages"]:
-        _reset_bot_chat()
+    if not messages:
+        st.markdown(
+            """
+            <div class="stem-bot-empty-hero">
+                <h2>How can I help with Bootcamp 2027?</h2>
+                <p>Ask about venues, dates, fees, Airtel Money (*185*9# ID 6701543), registration steps, or type your registered email to check live status.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        for row_start in range(0, len(QUICK_PROMPTS), 2):
+            cols = st.columns(2, gap="small")
+            for idx, (label, question) in enumerate(QUICK_PROMPTS[row_start : row_start + 2]):
+                with cols[idx]:
+                    st.markdown('<span class="stem-bot-quick-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
+                    if st.button(label, key=f"bot_quick_{row_start + idx}", use_container_width=True):
+                        _handle_bot_submission(question)
+                        st.rerun()
+    else:
+        for message in messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
 
-    st.caption("Quick topics — tap any button:")
-    for row_start in range(0, len(QUICK_PROMPTS), 3):
-        cols = st.columns(3, gap="small")
-        for idx, (label, question) in enumerate(QUICK_PROMPTS[row_start : row_start + 3]):
-            with cols[idx]:
-                st.markdown('<span class="stem-bot-quick-marker" aria-hidden="true"></span>', unsafe_allow_html=True)
-                if st.button(label, key=f"bot_quick_{row_start + idx}", use_container_width=True):
-                    _handle_bot_submission(question)
-                    st.rerun()
+        receipt_record = st.session_state.get("bot_receipt_record")
+        if (
+            isinstance(receipt_record, dict)
+            and receipt_record.get("Payment Status") == "Confirmed"
+            and is_pdf_available()
+        ):
+            try:
+                receipt_pdf = build_participant_receipt_pdf(receipt_record)
+                st.download_button(
+                    "Download Official Receipt (PDF)",
+                    data=receipt_pdf,
+                    file_name=f"STEM_Bootcamp_2027_Receipt_{receipt_record.get('Registration ID', 'confirmed')}.pdf",
+                    mime="application/pdf",
+                    key="bot_download_receipt_pdf",
+                    use_container_width=True,
+                )
+            except PdfGenerationError as exc:
+                st.warning(str(exc))
 
-    for message in st.session_state["bot_messages"]:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-    receipt_record = st.session_state.get("bot_receipt_record")
-    if (
-        isinstance(receipt_record, dict)
-        and receipt_record.get("Payment Status") == "Confirmed"
-        and is_pdf_available()
-    ):
-        try:
-            receipt_pdf = build_participant_receipt_pdf(receipt_record)
-            st.download_button(
-                "Download Official Receipt (PDF)",
-                data=receipt_pdf,
-                file_name=f"STEM_Bootcamp_2027_Receipt_{receipt_record.get('Registration ID', 'confirmed')}.pdf",
-                mime="application/pdf",
-                key="bot_download_receipt_pdf",
-                use_container_width=True,
-            )
-        except PdfGenerationError as exc:
-            st.warning(str(exc))
-
-    user_prompt = st.chat_input(
-        "Ask about venues, Airtel Money, registration — or enter your registered email..."
-    )
+    user_prompt = st.chat_input("Message Bootcamp Help Bot or enter your email...")
     if user_prompt:
         _handle_bot_submission(user_prompt)
         st.rerun()
-
-    st.button(
-        "Go to Check Status / Submit Payment Page",
-        key="bot_go_payment_status",
-        on_click=_go_from_bot_to_register,
-        args=("Check Status / Submit Payment",),
-        use_container_width=True,
-    )
-    assistance_guidance_card()
-    footer()
 
 
 def main() -> None:
