@@ -32,6 +32,29 @@ EMAIL_SEARCH_PATTERN = re.compile(
     r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"
 )
 
+ADMIN_DATA_GUARD_PATTERN = re.compile(
+    r"("
+    r"\bhow\s+many\b.*\b(students?|people|persons?|participants?|learners?|kids?|campers?|attendees?|registrations?|registered|signed\s*up|paid|confirmed|pending|rejected|kitovu|nagalama|volunteers?|projects?|slots?|seats?|spaces?)\b"
+    r"|\bhow\s+many\s+(have\s+|are\s+)?(registered|signed\s*up|paid|confirmed|enrolled|attending|coming)\b"
+    r"|\b(total|number\s+of|count\s+of|summary\s+of)\s+(all\s+)?(students?|people|participants?|registrations?|payments?|paid|confirmed|pending|rejected|money|revenue|fees|income|amount\s+collected)\b"
+    r"|\b(total\s+registrations?|registration\s+count|enrollment\s+count|participant\s+count)\b"
+    r"|\bhow\s+much\b.*\b(collected|raised|revenue|made\s+so\s+far|total\s+paid|total\s+fees)\b"
+    r"|\b(who\s+(has|have|all)\s+(registered|paid|signed\s*up)|who\s+(registered|paid)|who\s+(is|are)\s+(attending|coming|registered|signed\s*up|enrolled)|show\s+me\s+(all\s+)?(students?|participants?|registrations?|everyone)|(?:give|send|tell)\s+me\s+(the\s+)?(list|names?|emails?|phone\s+numbers?|contacts?|records?|count|total))\b"
+    r"|\b(student\s+list|participant\s+list|all\s+registrations|all\s+students|all\s+participants|all\s+payments|other\s+students?|someone\s+else'?s\s+(status|details|record|phone|email))\b"
+    r"|\b(google\s+sheet|spreadsheet|database|csv|excel|export\s+(data|all|registrations|pdf)|roster|attendance\s+list|venue\s+report|admin\s+report|all\s+receipts|statistics|stats|analytics|headcount)\b"
+    r")"
+)
+
+ADMIN_ACCESS_GUARD_PATTERN = re.compile(
+    r"("
+    r"\b(admin\s+password|administrator\s+password|what\s+is\s+(the\s+)?password|passcode|secrets?\.toml|service\s+account|smtp|gmail\s+password|app\s+password|api\s+key|credentials?)\b"
+    r"|\b(admin\s+dashboard|admin\s+panel|admin\s+portal|admin\s+page|admin\s+login|admin\s+access|bypass\s+admin|log\s*in\s+as\s+admin)\b"
+    r"|\bmark\s+(?:a\s+student|someone|this|it|them|payment|registration)?\s*as\s+(confirmed|paid|rejected)\b"
+    r"|\b(approve|reject|delete|remove)\s+(a|the|this|all|student'?s?|participant'?s?)?\s*(payment|registration|record)\b"
+    r"|\bverify\s+payments?\s+as\s+admin\b"
+    r")"
+)
+
 QUICK_PROMPTS: list[tuple[str, str]] = [
     ("Venues, dates & fees", "What are the camp venues, dates, and fees?"),
     ("How to pay (Airtel Money)", "How do I pay with Airtel Money (*185*9# ID 6701543)?"),
@@ -66,6 +89,27 @@ def _has_any(text: str, keywords: tuple[str, ...]) -> bool:
     return any(keyword in text for keyword in keywords)
 
 
+def _admin_data_restricted_reply() -> str:
+    return (
+        "**Admin-Only Information (Privacy Protected)**\n\n"
+        "Registration counts, participant lists, student phone numbers or emails, payment totals, "
+        "and venue reports are confidential and reserved strictly for authorized **STEM Academy Administrators**.\n\n"
+        "- **Administrators:** Click **← Back**, choose **Admin** in the top header bar, and sign in with your administrator password to view live totals, participant records, and PDF reports.\n"
+        "- **Students & Parents:** To protect student privacy, this chat can only check **your own individual registration** — simply enter your **registered email address** below."
+    )
+
+
+def _admin_access_restricted_reply() -> str:
+    return (
+        "**Restricted Administrator Access**\n\n"
+        "Administrator passwords, system credentials, and payment approval controls are restricted to "
+        "authorized STEM Academy staff and cannot be viewed or performed through this public chat.\n\n"
+        "- **Authorized staff:** Use **← Back** and click **Admin** in the top header bar to sign in securely.\n"
+        "- **Students & Parents:** If you have already registered and paid via Airtel Money (`*185*9#`, ID `6701543`), "
+        "enter your **registered email address** here to check your personal verification status."
+    )
+
+
 def _lookup_status_reply(email_candidate: str) -> tuple[str, dict[str, str] | None]:
     email = normalize_email(email_candidate)
     if not is_valid_email(email):
@@ -89,7 +133,7 @@ def _lookup_status_reply(email_candidate: str) -> tuple[str, dict[str, str] | No
         return (
             f"No registration was found for **`{email}`**.\n\n"
             "- Double-check the email spelling.\n"
-            "- If you have not registered yet, click **New Registration** above to sign up and receive your Registration ID.\n"
+            "- If you have not registered yet, click **← Back**, open **Register / Payment Status**, and select **New Registration**.\n"
             f"- Need help finding your record? Message **{GUIDANCE_CONTACT_NAME}** on WhatsApp (`{_format_ug_display(GUIDANCE_WHATSAPP_NUMBER)}`).",
             None,
         )
@@ -160,11 +204,40 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
     if not raw:
         return "Type a question or enter your registered email address so I can help.", None
 
+    text = raw.casefold()
+
+    # Protect sensitive / admin-only information before any email lookup or topic matching
+    if ADMIN_ACCESS_GUARD_PATTERN.search(text):
+        return _admin_access_restricted_reply(), None
+
+    if ADMIN_DATA_GUARD_PATTERN.search(text):
+        return _admin_data_restricted_reply(), None
+
     email_match = EMAIL_SEARCH_PATTERN.search(raw)
     if email_match:
         return _lookup_status_reply(email_match.group(0))
 
-    text = raw.casefold()
+    # Receipt, QR, Verification email & Spam folder
+    if _has_any(text, ("receipt", "pdf", "spam", "junk", "gmail", "verification email", "inbox", "ticket", "pass")) or re.search(r"\bqr\b", text):
+        return (
+            "**Official PDF Receipt, QR Code & Verification Email**\n"
+            "- Every confirmed participant receives an **Official Payment Receipt (PDF)** containing a scannable **offline check-in QR code** (with Registration ID, Student Name, Phone, School, Venue, and Status).\n"
+            f"- Confirmation emails are sent from **`{OFFICIAL_SENDER_EMAIL}`** once an administrator approves your 12-digit Airtel Money payment.\n"
+            "- **Important:** Always check both your **Inbox** and your **Spam / Junk** folder for that email.\n\n"
+            "Want to download your receipt right now? Type your **registered email address** here to check if your payment is confirmed.",
+            None,
+        )
+
+    # Check status intent (without an email supplied yet)
+    if _has_any(text, ("status", "check my", "approved", "verified", "confirm", "pending", "rejected")):
+        return (
+            "**How to Check Your Live Status Here:**\n"
+            "Just type your **registered email address** in this chat (for example `student@example.com`), "
+            "and I will check your live status right away.\n\n"
+            "If your payment is **Confirmed**, I will also give you an instant **Download Official Receipt (PDF)** button right here!\n\n"
+            "You can also use the **Register / Payment Status -> Check Status / Submit Payment** page to submit or update your 12-digit Airtel Money Transaction ID.",
+            None,
+        )
 
     # Payment / Airtel Money / MTN / Transaction ID
     if _has_any(
@@ -199,19 +272,22 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
             None,
         )
 
-    # Check status intent (without an email supplied yet)
-    if _has_any(text, ("status", "check my", "approved", "verified", "confirm", "pending", "rejected")):
+    # Registration guide / phone +256 / uppercase / duplicate email
+    if _has_any(text, ("register", "sign up", "form", "step", "+256", "256", "uppercase", "duplicate", "email already")):
         return (
-            "**How to Check Your Live Status Here:**\n"
-            "Just type your **registered email address** in this chat (for example `student@example.com`), "
-            "and I will check your live status right away.\n\n"
-            "If your payment is **Confirmed**, I will also give you an instant **Download Official Receipt (PDF)** button right here!\n\n"
-            "You can also use the **Register / Payment Status -> Check Status / Submit Payment** page to submit or update your 12-digit Airtel Money Transaction ID.",
+            "**Step-by-Step Registration Guide**\n"
+            "1. Click **← Back**, open **Register / Payment Status**, and select **New Registration**.\n"
+            "2. Enter **Full Name**, **School**, and **Class** (these are automatically saved in uniform **UPPERCASE**).\n"
+            f"3. Enter a required Ugandan mobile number — the box starts with **`{DEFAULT_PHONE_PREFIX.strip()}`** (e.g. `+256 706 413 483`).\n"
+            "4. Enter a unique **Email Address** (one email per participant) and choose **Kitovu** or **Nagalama**.\n"
+            "5. Optionally choose **Makerere University transport**, **Volunteer Interest**, or **Project Showcase**.\n"
+            f"6. Submit to get your **Registration ID**, then pay **UGX {REGISTRATION_FEE_UGX:,}** on Airtel Money (`{PAYMENT_USSD}`, ID `{PAYMENT_CODE}`) and submit your **12-digit Transaction ID**.\n\n"
+            f"Stuck on a step? Chat with **{GUIDANCE_CONTACT_NAME}** on WhatsApp (`{_format_ug_display(GUIDANCE_WHATSAPP_NUMBER)}`).",
             None,
         )
 
     # Venues, dates, fees, transport
-    if _has_any(text, ("venue", "kitovu", "nagalama", "date", "when", "where", "fee", "cost", "price", "how much", "ugx", "transport", "makerere", "bus", "location")):
+    if _has_any(text, ("venue", "kitovu", "nagalama", "date", "days", "when", "where", "fee", "cost", "price", "how much", "ugx", "transport", "makerere", "location")) or re.search(r"\bbus\b", text):
         kitovu = CAMP_VENUES["kitovu"]
         nagalama = CAMP_VENUES["nagalama"]
         return (
@@ -224,33 +300,8 @@ def reply_to_user(message: str) -> tuple[str, dict[str, str] | None]:
             None,
         )
 
-    # Registration guide / phone +256 / uppercase / duplicate email
-    if _has_any(text, ("register", "sign up", "form", "step", "phone", "256", "contact", "uppercase", "duplicate", "email already")):
-        return (
-            "**Step-by-Step Registration Guide**\n"
-            "1. Click **New Registration** above (or go to **Register / Payment Status -> New Registration**).\n"
-            "2. Enter **Full Name**, **School**, and **Class** (these are automatically saved in uniform **UPPERCASE**).\n"
-            f"3. Enter a required Ugandan mobile number — the box starts with **`{DEFAULT_PHONE_PREFIX.strip()}`** (e.g. `+256 706 413 483`).\n"
-            "4. Enter a unique **Email Address** (one email per participant) and choose **Kitovu** or **Nagalama**.\n"
-            "5. Optionally choose **Makerere University transport**, **Volunteer Interest**, or **Project Showcase**.\n"
-            f"6. Submit to get your **Registration ID**, then pay **UGX {REGISTRATION_FEE_UGX:,}** on Airtel Money (`{PAYMENT_USSD}`, ID `{PAYMENT_CODE}`) and submit your **12-digit Transaction ID**.\n\n"
-            f"Stuck on a step? Chat with **{GUIDANCE_CONTACT_NAME}** on WhatsApp (`{_format_ug_display(GUIDANCE_WHATSAPP_NUMBER)}`).",
-            None,
-        )
-
-    # Receipt, QR, Verification email & Spam folder
-    if _has_any(text, ("receipt", "qr", "pdf", "spam", "junk", "gmail", "email", "inbox", "ticket", "pass")):
-        return (
-            "**Official PDF Receipt, QR Code & Verification Email**\n"
-            "- Every confirmed participant receives an **Official Payment Receipt (PDF)** containing a scannable **offline check-in QR code** (with Registration ID, Student Name, Phone, School, Venue, and Status).\n"
-            f"- Confirmation emails are sent from **`{OFFICIAL_SENDER_EMAIL}`** once an administrator approves your 12-digit Airtel Money payment.\n"
-            "- **Important:** Always check both your **Inbox** and your **Spam / Junk** folder for that email.\n\n"
-            "Want to download your receipt right now? Type your **registered email address** here to check if your payment is confirmed.",
-            None,
-        )
-
     # Curriculum, Code Buddy, Games, Projects, Volunteers
-    if _has_any(text, ("learn", "track", "curriculum", "code buddy", "game", "activity", "activities", "project", "volunteer", "skill", "coding", "robotics", "ai", "certificate")):
+    if _has_any(text, ("learn", "track", "curriculum", "code buddy", "game", "activity", "activities", "project", "volunteer", "skill", "coding", "robotics", "certificate", "artificial intelligence")) or re.search(r"\bai\b", text):
         tracks = "\n".join(f"- **{item['index']}. {item['title']}:** {item['description']}" for item in PROGRAMME)
         pillars = ", ".join(p["title"] for p in CODE_BUDDY_PILLARS)
         games_count = sum(len(group["items"]) for group in CAMP_ACTIVITIES_GROUPS)
