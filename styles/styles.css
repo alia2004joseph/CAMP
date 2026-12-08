@@ -1316,9 +1316,10 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
     [data-testid="stHorizontalBlock"]:has(.stem-topline),
     [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) {
         flex-direction: row !important;
+        flex-wrap: nowrap !important;
         align-items: center !important;
         justify-content: space-between !important;
-        gap: 0.5rem !important;
+        gap: 0.45rem !important;
         padding-bottom: 0.55rem;
         margin-bottom: 0.65rem;
     }
@@ -1347,8 +1348,16 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
         max-width: none !important;
     }
 
-    .stem-topline-meta {
+    .stem-topline-meta,
+    .stem-bot-sub {
         display: none;
+    }
+
+    .stem-bot-name {
+        font-size: 0.92rem !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .stem-admin-title {
@@ -1498,22 +1507,27 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
 /* Dedicated AI Help Bot window (clean, distraction-free chat interface) */
 .block-container:has(.stem-bot-topbar) {
     max-width: 780px !important;
-    padding-top: 1.5rem !important;
-    padding-bottom: 2.5rem !important;
+    padding-top: 3.75rem !important;
+    padding-bottom: 3rem !important;
 }
 
 .stem-bot-topbar {
     display: flex;
     align-items: center;
     gap: 0.65rem;
+    min-width: 0;
     padding: 0.2rem 0;
+}
+
+.stem-bot-topbar > div:last-child {
+    min-width: 0;
 }
 
 .stem-bot-badge {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 10px;
     background: var(--camp-navy);
     color: var(--camp-yellow);
@@ -1538,9 +1552,16 @@ div:has(> [data-testid="stMarkdownContainer"] .stem-keep-row),
 
 [data-testid="stHorizontalBlock"]:has(.stem-bot-topbar) {
     align-items: center;
+    flex-wrap: nowrap !important;
     padding-bottom: 0.65rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.9rem;
     border-bottom: 1px solid var(--camp-line);
+}
+
+@media (max-width: 768px) {
+    .block-container:has(.stem-bot-topbar) {
+        padding: 3.75rem 0.9rem 5rem !important;
+    }
 }
 
 .stem-bot-empty-hero {

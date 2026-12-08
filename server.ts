@@ -80,7 +80,13 @@ const PREVIEW_HTML = `<!doctype html>
 </html>`;
 
 function resolveSafePath(urlPath: string): string | null {
-  const cleanPath = decodeURIComponent(urlPath.split("?")[0]).replace(/^\/+/, "");
+  let decoded = "";
+  try {
+    decoded = decodeURIComponent(urlPath.split("?")[0]);
+  } catch {
+    return null;
+  }
+  const cleanPath = decoded.replace(/^\/+/, "");
   if (!cleanPath) return null;
   const resolved = path.resolve(ROOT_DIR, cleanPath);
   if (!resolved.startsWith(ROOT_DIR + path.sep)) return null;

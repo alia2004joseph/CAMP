@@ -854,15 +854,15 @@ def _handle_bot_submission(prompt_text: str) -> None:
 
 
 def _help_bot_page() -> None:
-    title_col, clear_col, exit_col = st.columns([3.8, 1.0, 1.0], gap="small")
+    title_col, clear_col, exit_col = st.columns([3.6, 1.05, 0.95], gap="small")
     with title_col:
         st.markdown(
             """
             <div class="stem-bot-topbar">
                 <div class="stem-bot-badge" aria-hidden="true">✦</div>
                 <div>
-                    <div class="stem-bot-name">Bootcamp 2027 Help Bot</div>
-                    <div class="stem-bot-sub">Ask questions or enter your email to check status</div>
+                    <div class="stem-bot-name">Bootcamp Help Bot</div>
+                    <div class="stem-bot-sub">Ask camp questions or enter your email to check status</div>
                 </div>
             </div>
             """,
