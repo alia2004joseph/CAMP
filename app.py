@@ -40,11 +40,11 @@ from utils.constants import (
     VOLUNTEER_ROLES,
 )
 from utils.google_sheets import (
+    DuplicateRegistrationError,
     GoogleSheetsError,
     add_registration,
     get_all_registrations,
     get_registration_for_payment,
-    is_duplicate_email,
     update_payment,
     update_payment_status,
 )
@@ -330,9 +330,15 @@ def _new_registration_section() -> None:
             step=1,
             key="registration_project_team_size",
         )
-    submitted = st.button("Submit registration", key="submit_registration", use_container_width=True)
+    is_submitting = bool(st.session_state.get("registration_submitting", False))
+    submitted = st.button(
+        "Saving registration..." if is_submitting else "Submit registration",
+        key="submit_registration",
+        disabled=is_submitting,
+        use_container_width=True,
+    )
 
-    if not submitted:
+    if not submitted or is_submitting:
         return
 
     data = {
@@ -364,17 +370,18 @@ def _new_registration_section() -> None:
             st.error(error)
         return
 
+    st.session_state["registration_submitting"] = True
     try:
-        if is_duplicate_email(data["Email"]):
-            st.warning(
-                "A registration already exists for this email. Switch to "
-                "**Check Status / Submit Payment** above and enter your registered email."
-            )
-            return
-        registration_id = add_registration(data)
+        with st.spinner("Saving your registration, please wait — do not tap Submit again..."):
+            registration_id = add_registration(data)
+    except DuplicateRegistrationError as exc:
+        st.warning(str(exc))
+        return
     except GoogleSheetsError as exc:
         st.error(f"Registration could not be saved. Please try again later. Details: {exc}")
         return
+    finally:
+        st.session_state["registration_submitting"] = False
 
     st.session_state["registration_id"] = registration_id
     st.session_state["registration_venue"] = venue_key

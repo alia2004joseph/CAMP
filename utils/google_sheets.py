@@ -1,5 +1,6 @@
 """Google Sheets access for the CAMP project; never references CODE-BUDDY sheets."""
 
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -25,10 +26,19 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive",
 ]
 MAX_RETRIES = 3
+_REGISTRATION_LOCK = threading.Lock()
 
 
 class GoogleSheetsError(Exception):
     """Raised when the separate CAMP spreadsheet cannot be accessed safely."""
+
+
+class DuplicateRegistrationError(GoogleSheetsError):
+    """Raised when a registration already exists for the submitted email address."""
+
+    def __init__(self, message: str, existing_id: str = "") -> None:
+        super().__init__(message)
+        self.existing_id = existing_id
 
 
 def _ensure_gspread() -> None:
@@ -98,7 +108,7 @@ def _spreadsheet():
         raise GoogleSheetsError("Could not open CAMP's Google spreadsheet.") from exc
 
 
-def _worksheet():
+def _worksheet_with_rows():
     spreadsheet = _spreadsheet()
     try:
         worksheet = _call_with_retry(spreadsheet.worksheet, WORKSHEET_NAME)
@@ -122,6 +132,7 @@ def _worksheet():
                 range_name=f"A1:{end_cell}",
                 value_input_option="RAW",
             )
+            rows = [SHEET_HEADERS]
         elif rows[0] == LEGACY_SHEET_HEADERS:
             if worksheet.col_count < len(SHEET_HEADERS):
                 _call_with_retry(worksheet.resize, cols=len(SHEET_HEADERS))
@@ -132,6 +143,7 @@ def _worksheet():
                 range_name=f"A1:{end_cell}",
                 value_input_option="RAW",
             )
+            rows[0] = SHEET_HEADERS
         elif rows[0] != SHEET_HEADERS:
             raise GoogleSheetsError(
                 "The CAMP registrations worksheet has unexpected headers. "
@@ -141,15 +153,16 @@ def _worksheet():
         raise
     except Exception as exc:
         raise GoogleSheetsError("Could not initialize CAMP's registrations worksheet.") from exc
+    return worksheet, rows
+
+
+def _worksheet():
+    worksheet, _ = _worksheet_with_rows()
     return worksheet
 
 
 def get_all_registrations() -> pd.DataFrame:
-    worksheet = _worksheet()
-    try:
-        values = _call_with_retry(worksheet.get_all_values)
-    except Exception as exc:
-        raise GoogleSheetsError("Could not read CAMP registration records.") from exc
+    _, values = _worksheet_with_rows()
     records = []
     for row in values[1:]:
         if any(str(value).strip() for value in row):
@@ -161,15 +174,21 @@ def _normalize_email(email: str) -> str:
     return email.strip().casefold()
 
 
+def _matching_email_rows(values: list[list[str]], candidate_email: str) -> list[tuple[int, list[str]]]:
+    email_index = SHEET_HEADERS.index("Email")
+    return [
+        (row_number, row)
+        for row_number, row in enumerate(values[1:], start=2)
+        if len(row) > email_index and _normalize_email(row[email_index]) == candidate_email
+    ]
+
+
 def is_duplicate_email(email: str) -> bool:
     candidate = _normalize_email(email)
     if not candidate:
         return False
-    registrations = get_all_registrations()
-    return bool(
-        not registrations.empty
-        and registrations["Email"].astype(str).map(_normalize_email).eq(candidate).any()
-    )
+    _, values = _worksheet_with_rows()
+    return bool(_matching_email_rows(values, candidate))
 
 
 def get_registration_for_payment(
@@ -181,12 +200,7 @@ def get_registration_for_payment(
     if not candidate_email:
         return None
 
-    worksheet = _worksheet()
-    try:
-        values = _call_with_retry(worksheet.get_all_values)
-    except Exception as exc:
-        raise GoogleSheetsError("Could not look up the registration for payment.") from exc
-
+    _, values = _worksheet_with_rows()
     email_index = SHEET_HEADERS.index("Email")
     id_index = SHEET_HEADERS.index("Registration ID")
     matches = [
@@ -205,20 +219,90 @@ def get_registration_for_payment(
     return {header: row[idx] for idx, header in enumerate(SHEET_HEADERS)}
 
 
+def _raise_duplicate(existing_row: list[str]) -> None:
+    id_index = SHEET_HEADERS.index("Registration ID")
+    existing_id = existing_row[id_index].strip() if len(existing_row) > id_index else ""
+    raise DuplicateRegistrationError(
+        "A registration already exists for this email. Switch to "
+        "**Check Status / Submit Payment** above and enter your registered email.",
+        existing_id=existing_id,
+    )
+
+
 def add_registration(data: dict[str, str]) -> str:
-    worksheet = _worksheet()
-    registration_id = f"STEM27-{uuid.uuid4().hex[:10].upper()}"
-    record = {
-        **data,
-        "Timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "Registration ID": registration_id,
-    }
-    row = [record.get(header, "") for header in SHEET_HEADERS]
-    try:
-        _call_with_retry(worksheet.append_row, row, value_input_option="RAW")
-    except Exception as exc:
-        raise GoogleSheetsError("Could not save the CAMP registration.") from exc
-    return registration_id
+    """Atomically verify email uniqueness and append a single registration row."""
+    candidate_email = _normalize_email(data.get("Email", ""))
+    id_index = SHEET_HEADERS.index("Registration ID")
+    with _REGISTRATION_LOCK:
+        worksheet, values = _worksheet_with_rows()
+        if candidate_email:
+            existing = _matching_email_rows(values, candidate_email)
+            if existing:
+                _raise_duplicate(existing[0][1])
+
+        registration_id = f"STEM27-{uuid.uuid4().hex[:10].upper()}"
+        record = {
+            **data,
+            "Timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "Registration ID": registration_id,
+        }
+        row = [record.get(header, "") for header in SHEET_HEADERS]
+
+        # Avoid blind retries on append_row: re-check the sheet first if a transient error occurs.
+        appended = False
+        for attempt in range(MAX_RETRIES):
+            try:
+                worksheet.append_row(row, value_input_option="RAW")
+                appended = True
+                break
+            except gspread.exceptions.APIError as exc:
+                response = getattr(exc, "response", None)
+                status = getattr(response, "status_code", None)
+                is_transient = status == 429 or (status is not None and 500 <= status < 600)
+                if not is_transient or attempt >= MAX_RETRIES - 1:
+                    raise GoogleSheetsError("Could not save the CAMP registration.") from exc
+                time.sleep(attempt + 1)
+                if candidate_email:
+                    check_values = _call_with_retry(worksheet.get_all_values)
+                    matches = _matching_email_rows(check_values, candidate_email)
+                    if matches:
+                        if any(
+                            len(r) > id_index and r[id_index].strip() == registration_id
+                            for _, r in matches
+                        ):
+                            appended = True
+                            break
+                        _raise_duplicate(matches[0][1])
+            except Exception as exc:
+                raise GoogleSheetsError("Could not save the CAMP registration.") from exc
+
+        if not appended:
+            raise GoogleSheetsError("Could not save the CAMP registration.")
+
+        # Post-append verification protects against multi-process race conditions.
+        if candidate_email:
+            try:
+                after_values = _call_with_retry(worksheet.get_all_values)
+                matches = _matching_email_rows(after_values, candidate_email)
+                if len(matches) > 1:
+                    earliest_row_num, earliest_row = matches[0]
+                    earliest_id = (
+                        earliest_row[id_index].strip() if len(earliest_row) > id_index else ""
+                    )
+                    if earliest_id != registration_id:
+                        for row_num, match_row in reversed(matches[1:]):
+                            row_id = match_row[id_index].strip() if len(match_row) > id_index else ""
+                            if row_id == registration_id and row_num > earliest_row_num:
+                                _call_with_retry(worksheet.delete_rows, row_num)
+                                break
+                        _raise_duplicate(earliest_row)
+            except DuplicateRegistrationError:
+                raise
+            except Exception:
+                # Keep the already-saved registration if the optional post-check read fails.
+                pass
+
+        return registration_id
 
 
 def _find_registration_row(worksheet, registration_id: str) -> tuple[int, list[str]]:
