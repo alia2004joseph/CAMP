@@ -43,6 +43,7 @@ from utils.google_sheets import (
     DuplicateRegistrationError,
     GoogleSheetsError,
     add_registration,
+    delete_registration,
     get_all_registrations,
     get_registration_for_payment,
     update_payment,
@@ -676,6 +677,85 @@ def _render_record_inspector(df: pd.DataFrame) -> None:
                     f"**Verified (EAT):** {verified_at} "
                     f"{('· ' + str(record.get('Verification Notes', ''))) if record.get('Verification Notes') else ''}"
                 )
+        st.divider()
+        st.caption("Temporary cleanup control — only delete duplicate or invalid entries.")
+        confirm_delete = st.checkbox(
+            f"Confirm permanent deletion of {selected_id} ({record.get('Full Name', '')})",
+            key=f"confirm_delete_{selected_id}",
+        )
+        if st.button(
+            f"Delete {selected_id}",
+            key=f"delete_btn_{selected_id}",
+            disabled=not confirm_delete,
+            use_container_width=True,
+        ):
+            try:
+                deleted = delete_registration(selected_id)
+            except GoogleSheetsError as exc:
+                st.error(f"Could not delete registration: {exc}")
+            else:
+                st.session_state["admin_delete_feedback"] = (
+                    f"Deleted {deleted.get('Registration ID', selected_id)} "
+                    f"({deleted.get('Full Name', '—')} · {deleted.get('Email', '—')})."
+                )
+                st.rerun()
+
+
+def _render_duplicate_cleanup(df: pd.DataFrame) -> None:
+    """Highlight duplicate email entries inside the Admin Dashboard for easy mobile cleanup."""
+    if df.empty or "Email" not in df.columns:
+        return
+    work = df.copy()
+    work["_email_key"] = work["Email"].fillna("").astype(str).str.strip().str.casefold()
+    work = work[work["_email_key"].ne("")]
+    dup_emails = work["_email_key"][work["_email_key"].duplicated(keep=False)].unique().tolist()
+    if not dup_emails:
+        return
+
+    dups = work[work["_email_key"].isin(dup_emails)].sort_values(["_email_key", "Timestamp"])
+    with st.expander(
+        f"Temporary: Duplicate emails found ({len(dup_emails)} email{'s' if len(dup_emails) != 1 else ''}, {len(dups)} rows) — tap to clean up",
+        expanded=True,
+    ):
+        st.caption(
+            "Keep one registration per email (usually the first or the one with a Payment Reference) "
+            "and tick confirm to delete the extra duplicate rows."
+        )
+        for g_idx, email_key in enumerate(dup_emails):
+            group = dups[dups["_email_key"] == email_key]
+            st.markdown(f"**{group.iloc[0].get('Email', email_key)}** ({len(group)} entries)")
+            for idx, (_, row) in enumerate(group.iterrows()):
+                rid = str(row.get("Registration ID", "")).strip()
+                when = format_eat_timestamp(row.get("Timestamp", ""))
+                pay_ref = str(row.get("Payment Reference", "")).strip()
+                pay_label = f" · Ref: {pay_ref}" if pay_ref else " · No payment ref"
+                keep_hint = " (earliest)" if idx == 0 else " (duplicate)"
+                st.markdown(
+                    f"- `{rid}`{keep_hint} — {row.get('Full Name', '—')} · {when}{pay_label}"
+                )
+                c1, c2 = st.columns([2, 1], gap="small")
+                with c1:
+                    confirmed = st.checkbox(
+                        f"Confirm delete `{rid}`",
+                        key=f"dup_confirm_{g_idx}_{idx}_{rid}",
+                    )
+                with c2:
+                    if st.button(
+                        "Delete",
+                        key=f"dup_delete_{g_idx}_{idx}_{rid}",
+                        disabled=not confirmed,
+                        use_container_width=True,
+                    ):
+                        try:
+                            deleted = delete_registration(rid)
+                        except GoogleSheetsError as exc:
+                            st.error(f"Could not delete {rid}: {exc}")
+                        else:
+                            st.session_state["admin_delete_feedback"] = (
+                                f"Deleted duplicate {deleted.get('Registration ID', rid)} "
+                                f"({deleted.get('Full Name', '—')} · {deleted.get('Email', '—')})."
+                            )
+                            st.rerun()
 
 
 def _admin_page() -> None:
@@ -718,6 +798,10 @@ def _admin_page() -> None:
     admin_kpi_strip(metrics)
 
     st.markdown("## Registrations")
+    delete_feedback = st.session_state.pop("admin_delete_feedback", None)
+    if delete_feedback:
+        st.success(delete_feedback)
+    _render_duplicate_cleanup(df)
     filtered, filter_summary = _filtered_registrations(df)
     registrations_table(filtered, empty_message="No registrations match the current search or filters.")
     _render_record_inspector(filtered)
