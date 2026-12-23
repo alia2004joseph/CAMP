@@ -305,43 +305,6 @@ def add_registration(data: dict[str, str]) -> str:
         return registration_id
 
 
-def delete_registration(registration_id: str) -> dict[str, str]:
-    """Delete a single registration row matching the exact unique Registration ID."""
-    target_id = str(registration_id or "").strip()
-    if not target_id:
-        raise GoogleSheetsError("A valid Registration ID is required to delete a record.")
-    id_index = SHEET_HEADERS.index("Registration ID")
-    with _REGISTRATION_LOCK:
-        worksheet, values = _worksheet_with_rows()
-        matches = [
-            (row_number, row)
-            for row_number, row in enumerate(values[1:], start=2)
-            if len(row) > id_index and row[id_index].strip() == target_id
-        ]
-        if len(matches) != 1:
-            raise GoogleSheetsError("The registration could not be found uniquely.")
-        row_number, existing = matches[0]
-        padded = (existing + [""] * len(SHEET_HEADERS))[: len(SHEET_HEADERS)]
-        record = {header: padded[idx] for idx, header in enumerate(SHEET_HEADERS)}
-        try:
-            # Do NOT blindly retry delete_rows(row_number), to avoid removing an adjacent row.
-            worksheet.delete_rows(row_number)
-        except gspread.exceptions.APIError as exc:
-            try:
-                _, check_values = _worksheet_with_rows()
-                still_exists = any(
-                    len(row) > id_index and row[id_index].strip() == target_id
-                    for row in check_values[1:]
-                )
-            except Exception:
-                still_exists = True
-            if still_exists:
-                raise GoogleSheetsError("Could not delete this registration. Please try again.") from exc
-        except Exception as exc:
-            raise GoogleSheetsError("Could not delete this registration.") from exc
-        return record
-
-
 def _find_registration_row(worksheet, registration_id: str) -> tuple[int, list[str]]:
     try:
         values = _call_with_retry(worksheet.get_all_values)
